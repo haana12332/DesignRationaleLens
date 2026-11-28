@@ -2,6 +2,14 @@
 // 開発中は Vite の proxy により "/api" が Express に転送される（vite.config.ts 参照）
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "/api"
 
+/**
+ * 文書に保存した API の URL（"/api/..."）を、実際の接続先に合わせる。
+ * VITE_API_BASE_URL を別のサーバーにしたときも、保存済みの画像が表示されるように。
+ */
+export function resolveApiUrl(url: string): string {
+    return url.startsWith("/api/") ? `${BASE_URL}${url.slice("/api".length)}` : url
+}
+
 export class ApiError extends Error {
     readonly status: number
     readonly body: unknown

@@ -8,6 +8,7 @@ import { paths } from "@/routes"
 import { ApiError } from "@/infra/apiClient"
 import { fetchProjects, createProject, deleteProject, type Project } from "@/infra/projectApi"
 import { AppHeader } from "@/presentation/components/AppHeader"
+import { ParticipantPanel } from "@/presentation/features/ParticipantPanel"
 import * as styles from "./HomePage.css"
 
 export function HomePage() {
@@ -126,6 +127,9 @@ export function HomePage() {
 
             {/* メインコンテンツ */}
             <main className={styles.content}>
+                {/* 被験者情報（1 回だけ入力し、全課題で使う） */}
+                <ParticipantPanel />
+
                 <p className={styles.sectionLabel}>Projects</p>
 
                 {loading ? (

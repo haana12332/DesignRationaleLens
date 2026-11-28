@@ -1,10 +1,13 @@
 import { useState } from "react"
+import { useNavigate } from "react-router"
 
-import type { Confidence, Grade } from "@/domain/experiment"
-import { CONFIDENCE_LEVELS, EXPERIMENT_REGION, GRADES } from "@/domain/experiment"
+import type { Confidence } from "@/domain/experiment"
+import { CONFIDENCE_LEVELS, EXPERIMENT_REGION } from "@/domain/experiment"
 import type { RationaleView } from "@/domain/project"
 import { RATIONALE_VIEW_LABEL } from "@/domain/project"
 import type { ExperimentSession } from "@/presentation/hooks/useExperimentSession"
+import { useParticipant } from "@/presentation/hooks/useParticipant"
+import { paths } from "@/routes"
 
 import * as styles from "./ExperimentDrawer.css"
 
@@ -82,110 +85,71 @@ function ErrorBanner({ message }: { message: string | null }) {
 }
 
 function IntroView({ experiment, rationaleView }: Props) {
-    const [participantId, setParticipantId] = useState("")
-    const [affiliation, setAffiliation] = useState("")
-    const [grade, setGrade] = useState<Grade | "">("")
-    const [designWork, setDesignWork] = useState<"yes" | "no" | "">("")
-    const [uiYears, setUiYears] = useState("")
-    const [taskSetId, setTaskSetId] = useState(experiment.taskSets[0]?.id ?? "")
+    const navigate = useNavigate()
+    const participant = useParticipant()
+    // まだ終えていない最初の課題セットを初期値にする
+    const [taskSetId, setTaskSetId] = useState(
+        () =>
+            (experiment.taskSets.find((s) => participant?.progress[s.id] !== "finished") ?? experiment.taskSets[0])?.id ?? "",
+    )
 
-    const years = Number(uiYears)
-    const yearsValid = uiYears.trim() !== "" && Number.isFinite(years) && years >= 0 && years <= 100
-    const canStart =
-        participantId.trim() !== "" &&
-        affiliation.trim() !== "" &&
-        grade !== "" &&
-        designWork !== "" &&
-        yearsValid &&
-        taskSetId !== "" &&
-        experiment.phase !== "starting"
+    if (!participant) {
+        return (
+            <>
+                <div className={styles.body}>
+                    <div className={styles.warnBanner} role="alert">
+                        被験者情報が入力されていません。ホーム画面で入力してから、もう一度このプロジェクトを開いてください。
+                    </div>
+                </div>
+                <div className={styles.footer}>
+                    <button type="button" className={styles.btnPrimary} onClick={() => navigate(paths.home())}>
+                        ホームで被験者情報を入力する
+                    </button>
+                </div>
+            </>
+        )
+    }
+
+    const canStart = taskSetId !== "" && experiment.phase !== "starting"
+    const progressLabel = (id: string) =>
+        participant.progress[id] === "finished" ? "（完了）" : participant.progress[id] === "in_progress" ? "（途中）" : ""
 
     function handleStart() {
-        if (!canStart) return
-        void experiment.start(
-            participantId,
-            { affiliation, grade, hasDesignWorkExperience: designWork === "yes", uiDesignYears: years },
-            taskSetId,
-        )
+        if (!canStart || !participant) return
+        void experiment.start(participant.participantId, participant.profile, taskSetId)
     }
 
     return (
         <>
             <div className={styles.body}>
                 <p className={styles.note}>
-                    はじめに、あなたについて教えてください。
-                    <br />
                     「課題を始める」を押すと最初の質問が表示され、その時点から操作の記録が始まります。
                 </p>
-                <label className={styles.field}>
+                <div className={styles.field}>
                     <span className={styles.label}>被験者 ID</span>
-                    <input
-                        className={styles.input}
-                        value={participantId}
-                        onChange={(e) => setParticipantId(e.target.value)}
-                        placeholder="例: P01"
-                        autoComplete="off"
-                    />
-                </label>
-                <label className={styles.field}>
-                    <span className={styles.label}>所属</span>
-                    <input
-                        className={styles.input}
-                        value={affiliation}
-                        onChange={(e) => setAffiliation(e.target.value)}
-                        placeholder="例: 〇〇大学 〇〇学部 〇〇研究室"
-                        autoComplete="off"
-                    />
-                </label>
-                <label className={styles.field}>
-                    <span className={styles.label}>学年</span>
-                    <select className={styles.input} value={grade} onChange={(e) => setGrade(e.target.value as Grade | "")}>
-                        <option value="" disabled>選択してください</option>
-                        {GRADES.map((g) => (
-                            <option key={g} value={g}>{g}</option>
-                        ))}
-                    </select>
-                </label>
-                <fieldset className={styles.fieldset}>
-                    <legend className={styles.label}>デザイン系の業務経験</legend>
-                    <div className={styles.radioRow}>
-                        {(["yes", "no"] as const).map((v) => (
-                            <label key={v} className={styles.radioLabel}>
-                                <input
-                                    type="radio"
-                                    name="design-work"
-                                    value={v}
-                                    checked={designWork === v}
-                                    onChange={() => setDesignWork(v)}
-                                />
-                                {v === "yes" ? "あり" : "なし"}
-                            </label>
-                        ))}
-                    </div>
-                </fieldset>
-                <label className={styles.field}>
-                    <span className={styles.label}>UI 設計の経験年数（年）</span>
-                    <input
-                        className={styles.input}
-                        type="number"
-                        min={0}
-                        max={100}
-                        step={0.5}
-                        inputMode="decimal"
-                        value={uiYears}
-                        onChange={(e) => setUiYears(e.target.value)}
-                        placeholder="経験がなければ 0"
-                    />
-                </label>
-                {experiment.taskSets.length > 1 && (
+                    <span className={styles.readonlyValue}>{participant.participantId}</span>
+                </div>
+                {experiment.taskSets.length > 1 ? (
                     <label className={styles.field}>
                         <span className={styles.label}>課題セット</span>
                         <select className={styles.input} value={taskSetId} onChange={(e) => setTaskSetId(e.target.value)}>
                             {experiment.taskSets.map((s) => (
-                                <option key={s.id} value={s.id}>{s.label}</option>
+                                <option key={s.id} value={s.id}>{s.label}{progressLabel(s.id)}</option>
                             ))}
                         </select>
                     </label>
+                ) : (
+                    experiment.taskSets[0] && (
+                        <div className={styles.field}>
+                            <span className={styles.label}>課題セット</span>
+                            <span className={styles.readonlyValue}>
+                                {experiment.taskSets[0].label}{progressLabel(experiment.taskSets[0].id)}
+                            </span>
+                        </div>
+                    )
+                )}
+                {participant.progress[taskSetId] === "finished" && (
+                    <div className={styles.warnBanner}>この課題セットはすでに完了しています。もう一度行うと、別の記録として保存されます。</div>
                 )}
                 <div className={styles.field}>
                     <span className={styles.label}>表示方法</span>
@@ -281,19 +245,20 @@ function QuestionView({ experiment }: { experiment: ExperimentSession }) {
 }
 
 function FinishedView({ experiment }: { experiment: ExperimentSession }) {
-    function handleReset() {
-        const message =
-            experiment.pendingCount > 0
-                ? `未送信の回答が ${experiment.pendingCount} 件あります。消去すると失われます。次の被験者を始めますか？`
-                : "次の被験者を始めますか？"
-        if (window.confirm(message)) experiment.reset()
+    const navigate = useNavigate()
+    const hasPending = experiment.pendingCount > 0
+
+    function handleNext() {
+        if (hasPending) return
+        experiment.nextTask()
+        navigate(paths.home())
     }
 
     return (
         <>
             <div className={styles.body}>
-                <p className={styles.questionText}>すべての課題が終わりました。ご協力ありがとうございました。</p>
-                {experiment.pendingCount > 0 && (
+                <p className={styles.questionText}>この課題は終わりました。ご協力ありがとうございました。</p>
+                {hasPending && (
                     <div className={styles.warnBanner}>
                         未送信の回答が {experiment.pendingCount} 件あります。
                         {experiment.sending ? "送信しています…" : "「再送する」を押してください。"}
@@ -302,7 +267,7 @@ function FinishedView({ experiment }: { experiment: ExperimentSession }) {
                 <ErrorBanner message={experiment.error} />
             </div>
             <div className={styles.footer}>
-                {experiment.pendingCount > 0 && (
+                {hasPending && (
                     <>
                         <button
                             type="button"
@@ -317,8 +282,14 @@ function FinishedView({ experiment }: { experiment: ExperimentSession }) {
                         </button>
                     </>
                 )}
-                <button type="button" className={styles.btnSecondary} onClick={handleReset}>
-                    次の被験者を始める（実験者用）
+                <button
+                    type="button"
+                    className={hasPending ? styles.btnSecondary : styles.btnPrimary}
+                    disabled={hasPending}
+                    title={hasPending ? "未送信の回答を送ってから進んでください" : undefined}
+                    onClick={handleNext}
+                >
+                    ホームへ戻って次の課題へ
                 </button>
             </div>
         </>

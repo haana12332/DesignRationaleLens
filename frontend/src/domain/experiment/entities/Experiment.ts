@@ -42,6 +42,22 @@ export type ParticipantProfile = {
     uiDesignYears: number
 }
 
+/** 課題セットの進み具合（未着手は記録しない） */
+export type TaskSetProgress = "in_progress" | "finished"
+
+/**
+ * いま実験中の被験者。ホーム画面で 1 回だけ入力し、その被験者の全課題で使い回す。
+ * 「終了」を押すまで端末に保存しておく。
+ */
+export type Participant = {
+    participantId: string
+    profile: ParticipantProfile
+    /** 登録した日時（ISO） */
+    registeredAt: string
+    /** 課題セット ID → 進み具合 */
+    progress: Record<string, TaskSetProgress>
+}
+
 /** 出題順に番号を振った課題 */
 export type FlatQuestion = {
     /** 出題順の通し番号（0 始まり） */

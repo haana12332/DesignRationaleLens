@@ -1,0 +1,79 @@
+@baseUrl = http://localhost:3000
+# 既存プロジェクトの id に置き換える
+@projectId = 00000000-0000-0000-0000-000000000000
+
+### セッション作成（「課題を始める」）
+# @name createSession
+POST {{baseUrl}}/api/experiment/sessions
+Content-Type: application/json
+
+{
+  "participantId": "P01",
+  "projectId": "{{projectId}}",
+  "rationaleView": "timeline",
+  "taskSetId": "A",
+  "projectName": "サンプルプロジェクト",
+  "profile": {
+    "affiliation": "〇〇大学 〇〇研究室",
+    "grade": "修士1年",
+    "hasDesignWorkExperience": false,
+    "uiDesignYears": 1.5
+  },
+  "userAgent": "REST Client",
+  "viewportW": 1920,
+  "viewportH": 1080,
+  "startedAt": "2026-11-19T10:00:00.000Z"
+}
+
+### 1 問分の回答（「回答を送信」）
+@sessionId = {{createSession.response.body.id}}
+POST {{baseUrl}}/api/experiment/sessions/{{sessionId}}/attempts
+Content-Type: application/json
+
+{
+  "taskId": "A-q1",
+  "questionId": "A-q1",
+  "questionIndex": 0,
+  "questionText": "ヘッダーの配色が決まった理由は何ですか？",
+  "expectedAnswer": "ブランドカラーに合わせ、背景とのコントラストを確保するため",
+  "startedAt": "2026-11-19T10:00:00.000Z",
+  "submittedAt": "2026-11-19T10:01:30.500Z",
+  "answer": "ヘッダーの色を変えたのは視認性のため",
+  "confidence": 4,
+  "metrics": {
+    "scrollCount": 1,
+    "scrollEventCount": 3,
+    "scrollDistance": 420,
+    "panCount": 0,
+    "zoomCount": 0,
+    "clickCount": 1,
+    "selectCount": 0,
+    "byRegion": {
+      "timeline-track": { "scroll": 1, "scrollEvents": 3, "scrollDistance": 420, "pan": 0, "zoom": 0, "click": 1 }
+    }
+  },
+  "events": [
+    {
+      "seq": 0, "type": "scroll", "occurredAt": "2026-11-19T10:00:10.000Z", "elapsedMs": 10000,
+      "region": "timeline-track", "target": null,
+      "detail": { "dx": 420, "dy": 0, "eventCount": 3, "durationMs": 120, "scrollLeft": 420, "scrollTop": 0 }
+    },
+    {
+      "seq": 1, "type": "click", "occurredAt": "2026-11-19T10:00:20.000Z", "elapsedMs": 20000,
+      "region": "timeline-track", "target": { "tag": "p", "logId": "timeline-card:abc", "text": "コメント" },
+      "detail": { "x": 300, "y": 600 }
+    }
+  ]
+}
+
+### セッション終了
+PATCH {{baseUrl}}/api/experiment/sessions/{{sessionId}}/finish
+
+### セッション一覧
+GET {{baseUrl}}/api/experiment/sessions?projectId={{projectId}}
+
+### 生イベント
+GET {{baseUrl}}/api/experiment/sessions/{{sessionId}}/events
+
+### CSV（1 問 = 1 行）
+GET {{baseUrl}}/api/experiment/export.csv?projectId={{projectId}}

@@ -37,37 +37,9 @@ export function useLayerBBoxes(
 
         for (const element of elements) {
             if (!element.svgContent) continue
-
             const nodesForElement = layerNodes.filter((n) => n.svgId === element.id)
             if (nodesForElement.length === 0) continue
-
-            // 隠しコンテナを DOM に追加して getBBox() を可能にする
-            const container = document.createElement("div")
-            container.style.cssText =
-                "position:fixed;left:-9999px;top:-9999px;visibility:hidden;pointer-events:none;width:0;height:0;overflow:visible"
-            container.innerHTML = element.svgContent
-            document.body.appendChild(container)
-
-            const svg = container.querySelector("svg") as SVGSVGElement | null
-            if (svg) {
-                for (const node of nodesForElement) {
-                    const g = svg.querySelector(
-                        `[id="${node.figmaId}"]`,
-                    ) as SVGGraphicsElement | null
-                    if (!g) continue
-                    try {
-                        const b = g.getBBox()
-                        // 幅・高さが 0 の要素（非表示レイヤーなど）はスキップ
-                        if (b.width > 0 || b.height > 0) {
-                            map.set(node.id, { x: b.x, y: b.y, width: b.width, height: b.height })
-                        }
-                    } catch {
-                        // getBBox() はジオメトリのない要素で例外を投げることがある
-                    }
-                }
-            }
-
-            document.body.removeChild(container)
+            measureLocalBBoxes(element.svgContent, nodesForElement).forEach((b, id) => map.set(id, b))
         }
 
         setBboxMap(map)
@@ -75,4 +47,37 @@ export function useLayerBBoxes(
     }, [contentKey, layerNodes])
 
     return bboxMap
+}
+
+/**
+ * SVG を画面外に一瞬描画して、各ノードの bbox（SVG 内部の座標）を測る。
+ * getBBox() は描画された要素にしか使えないため、隠しコンテナを document.body に挿入する。
+ */
+export function measureLocalBBoxes(svgContent: string, nodes: readonly LayerNode[]): Map<string, LocalBbox> {
+    const map = new Map<string, LocalBbox>()
+    const container = document.createElement("div")
+    container.style.cssText =
+        "position:fixed;left:-9999px;top:-9999px;visibility:hidden;pointer-events:none;width:0;height:0;overflow:visible"
+    container.innerHTML = svgContent
+    document.body.appendChild(container)
+
+    const svg = container.querySelector("svg") as SVGSVGElement | null
+    if (svg) {
+        for (const node of nodes) {
+            const g = svg.querySelector(`[id="${node.figmaId}"]`) as SVGGraphicsElement | null
+            if (!g) continue
+            try {
+                const b = g.getBBox()
+                // 幅・高さが 0 の要素（非表示レイヤーなど）はスキップ
+                if (b.width > 0 || b.height > 0) {
+                    map.set(node.id, { x: b.x, y: b.y, width: b.width, height: b.height })
+                }
+            } catch {
+                // getBBox() はジオメトリのない要素で例外を投げることがある
+            }
+        }
+    }
+
+    document.body.removeChild(container)
+    return map
 }

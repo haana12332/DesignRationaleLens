@@ -27,5 +27,7 @@ export const vars = {
         selectedStrongBg: 'rgba(24, 160, 251, 0.28)',
         /** 警告バナー背景 */
         warningBg:        '#3d2b00',
+        /** 設計根拠が付いたレイヤーの印（ツリーの文字色・キャンバスの枠線） */
+        rationaleMark:    '#E5AE59',
     },
 } as const

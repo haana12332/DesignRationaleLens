@@ -1,0 +1,10 @@
+# 実験ログ・操作ログレポート（大容量・被験者データを含む可能性あり）
+logs/
+all_record*.html
+
+# 大容量のサンプル GUI（ローカルで管理）
+sampleGUI/
+
+# OS / editor
+.DS_Store
+Thumbs.db

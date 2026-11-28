@@ -5,6 +5,7 @@ import { TASK_SETS, aggregateSamples, flattenQuestions, taskSetsForProject } fro
 import type { RationaleView } from "@/domain/project"
 import type { SubmitAttemptDto } from "@/infra/experimentApi"
 import { createExperimentSession, finishExperimentSession, submitQuestionAttempt } from "@/infra/experimentApi"
+import { EXPERIMENT_SAMPLES_PREFIX, EXPERIMENT_STATE_PREFIX, markTaskSetProgress } from "@/infra/participantStore"
 
 import type { OperationLogger } from "./useOperationLogger"
 import { removeSamples, useOperationLogger } from "./useOperationLogger"
@@ -50,12 +51,14 @@ export type ExperimentSession = {
     submit: (answer: string, confidence?: Confidence | null) => void
     retry: () => void
     downloadPending: () => void
-    /** 次の被験者のために、この端末の進行状態を消す */
+    /** このプロジェクトの進行状態を消す（被験者情報は残す）。完了後に次の課題へ進むとき */
+    nextTask: () => void
+    /** このプロジェクトの進行状態を消す */
     reset: () => void
 }
 
-const stateKey = (projectId: string) => `drl.experiment.state.${projectId}`
-const samplesKey = (projectId: string, sessionId: string) => `drl.experiment.samples.${projectId}.${sessionId}`
+const stateKey = (projectId: string) => `${EXPERIMENT_STATE_PREFIX}${projectId}`
+const samplesKey = (projectId: string, sessionId: string) => `${EXPERIMENT_SAMPLES_PREFIX}${projectId}.${sessionId}`
 
 function loadState(projectId: string | undefined): StoredState | null {
     if (!projectId) return null
@@ -192,6 +195,7 @@ export function useExperimentSession(
                     startedAt,
                 })
                 removeSamples(samplesKey(projectId, session.id))
+                markTaskSetProgress(taskSetId, "in_progress")
                 update({
                     phase: "answering",
                     sessionId: session.id,
@@ -240,7 +244,10 @@ export function useExperimentSession(
                 events,
             }
             const isLast = s.index + 1 >= questions.length
-            if (isLast) removeSamples(samplesKey(projectId, s.sessionId))
+            if (isLast) {
+                removeSamples(samplesKey(projectId, s.sessionId))
+                markTaskSetProgress(s.taskSetId, "finished")
+            }
             update({
                 ...s,
                 phase: isLast ? "finished" : "answering",
@@ -295,6 +302,7 @@ export function useExperimentSession(
         submit,
         retry,
         downloadPending,
+        nextTask: reset,
         reset,
     }
 }

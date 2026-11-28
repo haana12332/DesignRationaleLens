@@ -41,16 +41,46 @@ export function pasteGuiArtifact(rawSvg: string, existingCount: number): PasteRe
     return { ok: true, element }
 }
 
-/** SVG 内の最初の P_ id をページ名として使う。なければデフォルト名 */
+/** SVG 内の最初の層ノードの id（最上位の層。P_ とは限らない）を名前として使う。なければデフォルト名 */
 function extractName(svgString: string): string {
-    const match = svgString.match(/\bid="(P_[^"]+)"/)
+    const match = svgString.match(/\bid="([PTOMA]_[A-Za-z0-9_]+)"/)
     return match?.[1] ?? "GUI成果物"
+}
+
+/**
+ * DB から取得した保存済みデータを GuiElement に復元する。
+ * rawSvg のパースに失敗した場合は null を返す。
+ */
+export function restoreGuiArtifact(saved: {
+    id: string
+    name: string
+    rawSvg: string
+    canvasX: number
+    canvasY: number
+}): GuiElement | null {
+    const parseResult = parseSvg(saved.rawSvg)
+    if (!parseResult.ok) return null
+
+    const { width, height } = parseResult.parsed
+    const svgContent = sanitizeSvg(saved.rawSvg)
+
+    return {
+        id: saved.id,
+        name: saved.name,
+        x: saved.canvasX,
+        y: saved.canvasY,
+        width,
+        height,
+        svgContent,
+        rawSvgContent: saved.rawSvg,
+    }
 }
 
 /** 要素のユースケース一覧 **/
 export const guiElementUseCases = {
     selectElementAt,
     pasteGuiArtifact,
+    restoreGuiArtifact,
 }
 
 /** presentation 層はこの型だけに依存する */

@@ -25,12 +25,13 @@ export const LAYER_LABEL_MAP: Record<LayerType, string> = {
 /**
  * 親層が直下に持てる子層の制約。
  * ここにない組み合わせは E03 エラーになる。
+ * 有機体と分子は、同じ層を入れ子にできる（例: M_essential_item > M_essential_note）。
  */
 export const ALLOWED_CHILDREN: Record<LayerType, LayerType[]> = {
     page: ['template'],
     template: ['organism'],
     organism: ['organism', 'molecule', 'atom'],
-    molecule: ['atom'],
+    molecule: ['molecule', 'atom'],
     atom: [],
 }
 

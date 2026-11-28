@@ -46,6 +46,15 @@ export const layerHoverOverlay = style({
     pointerEvents: "none",
 })
 
+/** 設計根拠が付いたレイヤーの枠線（構造型で設計根拠を見ているとき。ツリーの印と同じ色） */
+export const layerRationaleOverlay = style({
+    fill: "none",
+    stroke: vars.color.rationaleMark,
+    strokeWidth: 1.5,
+    vectorEffect: "non-scaling-stroke",
+    pointerEvents: "none",
+})
+
 /** 選択中レイヤーのバウンディングボックス（青い実線） */
 export const layerSelectedOverlay = style({
     fill: "none",

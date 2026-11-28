@@ -7,6 +7,8 @@ services:
     volumes:
       - ./frontend:/app
       - /app/node_modules
+    environment:
+      - API_PROXY_TARGET=http://backend:3000
     command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
   backend:
     container_name: app-backend
@@ -18,4 +20,6 @@ services:
       - /app/node_modules
     env_file:
       - ./backend/.env
+    environment:
+      - CHOKIDAR_USEPOLLING=1
     command: sh -c "npm install && npm run dev"

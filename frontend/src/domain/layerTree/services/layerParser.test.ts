@@ -61,10 +61,49 @@ const SVG_OK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 375 812">
   </g>
 </svg>`
 
-/** E01: 最上位が T_（ページではない） */
+/** 最上位が T_（ページ以外の層からでも取り込める） */
 const SVG_E01 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 375 812">
   <g id="T_TopLayout">
     <g id="O_Content"/>
+  </g>
+</svg>`
+
+/** 最上位が O_ で、原子が <g> ではなく図形（<rect>）そのもの（Figma の書き出しのまま） */
+const SVG_ORGANISM_ROOT = `<svg width="309" height="340" viewBox="0 0 309 340" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="O_body">
+<rect width="309" height="340" fill="white"/>
+<rect id="A_home" x="38" y="123" width="207" height="93" fill="#D9D9D9"/>
+<text id="A_Label"><tspan x="0" y="10">ok</tspan></text>
+</g>
+</svg>`
+
+/** 最上位が A_ の図形 1 つ */
+const SVG_ATOM_ROOT = `<svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+<rect id="A_Icon" width="40" height="40" fill="red"/>
+</svg>`
+
+/** E02: 最上位が O_ と A_ の 2 つ */
+const SVG_E02_MIXED = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <g id="O_Header"/>
+  <rect id="A_Logo" width="10" height="10"/>
+</svg>`
+
+/** 図形の原子の下に層は置けないが、図形は子を持てないので、親子の検査は図形の親で行う: M_ 直下の O_ 図形 → E03 */
+const SVG_E03_SHAPE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <g id="M_Box">
+    <rect id="O_Wrong" width="10" height="10"/>
+  </g>
+</svg>`
+
+/** 分子の中の分子（P_home.svg の M_essential_item > M_essential_note と同じ形） */
+const SVG_NESTED_MOLECULE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <g id="O_List">
+    <g id="M_Item">
+      <rect id="A_Image" width="10" height="10"/>
+      <g id="M_Note">
+        <text id="A_Text">note</text>
+      </g>
+    </g>
   </g>
 </svg>`
 
@@ -114,7 +153,7 @@ const SVG_E05 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 375 812">
   </g>
 </svg>`
 
-/** 複合: E01 + E03 + E04 */
+/** 複合: E03 + E04（T_ 直下に M_、日本語 id、M_ 直下に O_） */
 const SVG_COMBINED = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 375 812">
   <g id="T_TopFrame">
     <g id="M_Container">
@@ -192,15 +231,51 @@ describe('parseLayerTree', () => {
         })
     })
 
-    describe('E01: 最上位が P_ でない', () => {
-        test('ok: false を返す', () => {
-            expect(parseLayerTree(SVG_E01, SVG_ID).ok).toBe(false)
+    describe('最上位はどの層でもよい', () => {
+        test('T_ が最上位でも取り込める', () => {
+            const result = parseLayerTree(SVG_E01, SVG_ID)
+            if (!result.ok) throw new Error(JSON.stringify(result.errors))
+            expect(result.nodes.map(n => [n.figmaId, n.layer, n.parentId === null])).toEqual([
+                ['T_TopLayout', 'template', true],
+                ['O_Content', 'organism', false],
+            ])
         })
 
-        test('E01 エラーが含まれる', () => {
-            const result = parseLayerTree(SVG_E01, SVG_ID)
+        test('O_ が最上位で、原子が <rect> や <text> そのものでも層ノードになる', () => {
+            const result = parseLayerTree(SVG_ORGANISM_ROOT, SVG_ID)
+            if (!result.ok) throw new Error(JSON.stringify(result.errors))
+            const root = result.nodes.find(n => n.figmaId === 'O_body')!
+            expect(root.parentId).toBeNull()
+            expect(root.layer).toBe('organism')
+            const atoms = result.nodes.filter(n => n.parentId === root.id)
+            expect(atoms.map(n => [n.figmaId, n.layer, n.order])).toEqual([['A_home', 'atom', 0], ['A_Label', 'atom', 1]])
+        })
+
+        test('A_ の図形 1 つだけでも取り込める', () => {
+            const result = parseLayerTree(SVG_ATOM_ROOT, SVG_ID)
+            if (!result.ok) throw new Error(JSON.stringify(result.errors))
+            expect(result.nodes.map(n => [n.figmaId, n.layer, n.parentId])).toEqual([['A_Icon', 'atom', null]])
+        })
+
+        test('最上位の層ノードが 2 つ（層は問わない）なら E02', () => {
+            const result = parseLayerTree(SVG_E02_MIXED, SVG_ID)
             if (result.ok) throw new Error('expected error')
-            expect(result.errors.some(e => e.code === 'E01')).toBe(true)
+            expect(result.errors.map(e => e.code)).toEqual(['E02'])
+        })
+
+        test('分子の中に分子を入れ子にできる', () => {
+            const result = parseLayerTree(SVG_NESTED_MOLECULE, SVG_ID)
+            if (!result.ok) throw new Error(JSON.stringify(result.errors))
+            const note = result.nodes.find(n => n.figmaId === 'M_Note')
+            const item = result.nodes.find(n => n.figmaId === 'M_Item')
+            expect(note?.layer).toBe('molecule')
+            expect(note?.parentId).toBe(item?.id)
+        })
+
+        test('図形の層ノードも親子の制約を守る（E03）', () => {
+            const result = parseLayerTree(SVG_E03_SHAPE, SVG_ID)
+            if (result.ok) throw new Error('expected error')
+            expect(result.errors.map(e => e.code)).toEqual(['E03'])
         })
     })
 
@@ -255,16 +330,16 @@ describe('parseLayerTree', () => {
         })
     })
 
-    describe('複合エラー: E01 + E03 + E04 が同時に含まれる', () => {
+    describe('複合エラー: E03 + E04 が同時に含まれる', () => {
         test('ok: false を返す', () => {
             expect(parseLayerTree(SVG_COMBINED, SVG_ID).ok).toBe(false)
         })
 
-        test('3種類のエラーコードが全て含まれる', () => {
+        test('2種類のエラーコードが全て含まれる（最上位が T_ なのはエラーではない）', () => {
             const result = parseLayerTree(SVG_COMBINED, SVG_ID)
             if (result.ok) throw new Error('expected error')
             const codes = new Set(result.errors.map(e => e.code))
-            expect(codes.has('E01')).toBe(true)
+            expect(codes.has('E01')).toBe(false)
             expect(codes.has('E03')).toBe(true)
             expect(codes.has('E04')).toBe(true)
         })

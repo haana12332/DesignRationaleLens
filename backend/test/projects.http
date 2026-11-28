@@ -1,0 +1,52 @@
+@baseUrl = http://localhost:3000
+
+### ヘルスチェック
+GET {{baseUrl}}/health
+
+###
+
+### プロジェクト作成
+POST {{baseUrl}}/api/projects
+Content-Type: application/json
+
+{
+  "name": "テストプロジェクト",
+  "rationaleView": "structure"
+}
+
+###
+
+### プロジェクト作成（時系列ベース）
+POST {{baseUrl}}/api/projects
+Content-Type: application/json
+
+{
+  "name": "テストプロジェクト（時系列）",
+  "rationaleView": "timeline"
+}
+
+###
+
+### プロジェクト一覧取得
+GET {{baseUrl}}/api/projects
+
+###
+
+### バリデーションエラー確認（name が空）
+POST {{baseUrl}}/api/projects
+Content-Type: application/json
+
+{
+  "name": ""
+}
+
+###
+
+### バリデーションエラー確認（rationaleView が不正）
+POST {{baseUrl}}/api/projects
+Content-Type: application/json
+
+{
+  "name": "テスト",
+  "rationaleView": "graph"
+}

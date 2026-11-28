@@ -31,6 +31,7 @@ const SKIP_TAGS = new Set([
 
 /**
  * SVG 文字列を受け取り、Atomic Design の層ノードツリーを構築する。
+ * 最上位の層ノードはどの層でもよい（P_ でも O_ でも A_ でも、その層から下を取り込む）。
  * 命名規則違反（E01〜E05）が1件でもあれば { ok: false, errors } を返す。
  * 違反がなければ { ok: true, nodes } を返す。
  *
@@ -84,20 +85,26 @@ type LayerStackEntry = { figmaId: string; layer: LayerType }
 
 function validate(svgEl: Element): ParseError[] {
     const errors: ParseError[] = []
-    const topLevelPageIds: string[] = []
+    const topLevelIds: string[] = []
 
     /** DFS で全 <g> を走査。ancestorLayers はツリー上位の層ノードスタック */
     function walk(el: Element, ancestorLayers: LayerStackEntry[]): void {
         for (const child of Array.from(el.children)) {
             const tag = child.tagName.toLowerCase()
             if (SKIP_TAGS.has(tag)) continue
-            if (tag !== 'g') {
-                // <g> 以外（<rect>,<path> 等）は層判定しない
-                continue
-            }
-
             const id = child.getAttribute('id') ?? ''
             const path = buildPath(ancestorLayers, id)
+
+            if (tag !== 'g') {
+                // <g> 以外（<rect>,<path>,<text> 等）は、層の名前が付いていれば子を持たない層ノードとして扱う
+                // （Figma は図形 1 つだけのレイヤーを <g> で包まずに書き出す）
+                if (VALID_LAYER_ID_RE.test(id)) {
+                    checkLayer(id, path, ancestorLayers)
+                } else if (id && BROKEN_PREFIX_RE.test(id)) {
+                    errors.push(brokenPrefixError(id, path))
+                }
+                continue
+            }
 
             // E04: id に英数字・アンダースコア以外の文字
             if (id && INVALID_CHAR_RE.test(id)) {
@@ -114,60 +121,13 @@ function validate(svgEl: Element): ParseError[] {
 
             // E05: 接頭辞の形が崩れている
             if (id && BROKEN_PREFIX_RE.test(id) && !VALID_LAYER_ID_RE.test(id)) {
-                const prefix = id[0]
-                let detail: string
-                if (prefix === prefix.toLowerCase()) {
-                    detail = `接頭辞 "${prefix}_" は小文字です。大文字（P_/T_/O_/M_/A_）を使用してください。`
-                } else if (id.includes('-')) {
-                    detail = `接頭辞の区切り文字にハイフン "-" が使われています。アンダースコア "_" を使用してください。`
-                } else {
-                    detail = `接頭辞 "${id.substring(0, 2)}" の後に識別子が必要です（例: A_ComponentName）。`
-                }
-                errors.push({
-                    code: 'E05',
-                    path,
-                    message: detail,
-                    fix: `Figma で "${id}" を A_ComponentName 形式（大文字接頭辞 + _ + 英数字）に変えてください。`,
-                })
+                errors.push(brokenPrefixError(id, path))
                 walk(child, ancestorLayers)
                 continue
             }
 
             if (VALID_LAYER_ID_RE.test(id)) {
-                const prefix = id[0] as keyof typeof LAYER_PREFIX_MAP
-                const currentLayer = LAYER_PREFIX_MAP[prefix]
-
-                // E01: 最上位の層ノードが P_ でない
-                if (ancestorLayers.length === 0) {
-                    if (currentLayer !== 'page') {
-                        errors.push({
-                            code: 'E01',
-                            path: id,
-                            message: `最上位の層ノードは P_（ページ）である必要があります。実際の層: ${LAYER_LABEL_MAP[currentLayer]}（${id}）`,
-                            fix: `Figma で最上位フレームのレイヤー名を "P_${id.replace(/^[A-Z]_/, '')}" のように P_ で始まる名前にしてください。`,
-                        })
-                    } else {
-                        topLevelPageIds.push(id)
-                    }
-                }
-
-                // E03: 親子の制約違反
-                if (ancestorLayers.length > 0) {
-                    const parent = ancestorLayers[ancestorLayers.length - 1]
-                    const allowed = ALLOWED_CHILDREN[parent.layer]
-                    if (!allowed.includes(currentLayer)) {
-                        const allowedLabels = allowed.length > 0
-                            ? allowed.map(l => LAYER_LABEL_MAP[l]).join('・')
-                            : 'なし'
-                        errors.push({
-                            code: 'E03',
-                            path,
-                            message: `${LAYER_LABEL_MAP[parent.layer]}（${parent.figmaId}）の直下に${LAYER_LABEL_MAP[currentLayer]}は置けません。置けるのは: ${allowedLabels}`,
-                            fix: `Figma で "${id}" を正しい親の下に移動するか、層の接頭辞を変えてください。`,
-                        })
-                    }
-                }
-
+                const currentLayer = checkLayer(id, path, ancestorLayers)
                 walk(child, [...ancestorLayers, { figmaId: id, layer: currentLayer }])
             } else {
                 // 接頭辞なし: 吸収対象。子に層ノードがあれば検証する
@@ -176,19 +136,64 @@ function validate(svgEl: Element): ParseError[] {
         }
     }
 
+    /**
+     * 層ノード 1 つ分の検査（E03: 親子の制約）。最上位なら記録する。
+     * 最上位はどの層でもよい（ページ・テンプレート・有機体・分子・原子のどれからでも取り込める）。
+     */
+    function checkLayer(id: string, path: string, ancestorLayers: LayerStackEntry[]): LayerType {
+        const currentLayer = LAYER_PREFIX_MAP[id[0] as keyof typeof LAYER_PREFIX_MAP]
+        if (ancestorLayers.length === 0) {
+            topLevelIds.push(id)
+            return currentLayer
+        }
+        const parent = ancestorLayers[ancestorLayers.length - 1]
+        const allowed = ALLOWED_CHILDREN[parent.layer]
+        if (!allowed.includes(currentLayer)) {
+            const allowedLabels = allowed.length > 0
+                ? allowed.map(l => LAYER_LABEL_MAP[l]).join('・')
+                : 'なし'
+            errors.push({
+                code: 'E03',
+                path,
+                message: `${LAYER_LABEL_MAP[parent.layer]}（${parent.figmaId}）の直下に${LAYER_LABEL_MAP[currentLayer]}は置けません。置けるのは: ${allowedLabels}`,
+                fix: `Figma で "${id}" を正しい親の下に移動するか、層の接頭辞を変えてください。`,
+            })
+        }
+        return currentLayer
+    }
+
     walk(svgEl, [])
 
-    // E02: P_ ルートが2件以上
-    if (topLevelPageIds.length >= 2) {
+    // E02: 最上位の層ノードが2件以上
+    if (topLevelIds.length >= 2) {
         errors.push({
             code: 'E02',
-            path: topLevelPageIds.join(', '),
-            message: `P_（ページ）ノードは1つだけ許可されていますが、${topLevelPageIds.length}件見つかりました。2画面を同時にコピーした可能性があります。`,
-            fix: '1つの P_ フレームだけをコピーして貼り付けてください。',
+            path: topLevelIds.join(', '),
+            message: `最上位の層ノードは1つだけ許可されていますが、${topLevelIds.length}件見つかりました（${topLevelIds.join(', ')}）。複数のフレームを同時にコピーした可能性があります。`,
+            fix: '1つのフレーム（P_/T_/O_/M_/A_ のどれか）だけをコピーして貼り付けてください。',
         })
     }
 
     return errors
+}
+
+/** E05: 接頭辞の形が崩れている */
+function brokenPrefixError(id: string, path: string): ParseError {
+    const prefix = id[0]
+    let detail: string
+    if (prefix === prefix.toLowerCase()) {
+        detail = `接頭辞 "${prefix}_" は小文字です。大文字（P_/T_/O_/M_/A_）を使用してください。`
+    } else if (id.includes('-')) {
+        detail = `接頭辞の区切り文字にハイフン "-" が使われています。アンダースコア "_" を使用してください。`
+    } else {
+        detail = `接頭辞 "${id.substring(0, 2)}" の後に識別子が必要です（例: A_ComponentName）。`
+    }
+    return {
+        code: 'E05',
+        path,
+        message: detail,
+        fix: `Figma で "${id}" を A_ComponentName 形式（大文字接頭辞 + _ + 英数字）に変えてください。`,
+    }
 }
 
 /** エラー表示用のパス文字列を生成する */
@@ -211,9 +216,10 @@ function build(svgEl: Element, svgId: string): LayerNode[] {
         for (const child of Array.from(el.children)) {
             const tag = child.tagName.toLowerCase()
             if (SKIP_TAGS.has(tag)) continue
-            if (tag !== 'g') continue
 
             const id = child.getAttribute('id') ?? ''
+            // <g> 以外は、層の名前が付いた図形だけを（子を持たない）層ノードにする
+            if (tag !== 'g' && !VALID_LAYER_ID_RE.test(id)) continue
 
             if (VALID_LAYER_ID_RE.test(id)) {
                 const prefix = id[0] as keyof typeof LAYER_PREFIX_MAP
@@ -233,7 +239,7 @@ function build(svgEl: Element, svgId: string): LayerNode[] {
                 }
                 nodes.push(node)
 
-                walk(child, [...ancestorStack, { uuid, figmaId: id }])
+                if (tag === 'g') walk(child, [...ancestorStack, { uuid, figmaId: id }])
             } else {
                 // 接頭辞なし: 最近祖先ノードに吸収
                 if (id) {

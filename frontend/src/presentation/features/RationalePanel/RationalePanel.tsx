@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import type { LayerNode, LayerType } from "@/domain/layerTree"
-import { LAYER_LABEL_MAP } from "@/domain/layerTree"
+import { LAYER_LABEL_MAP, layerDisplayName } from "@/domain/layerTree"
 import { addComment, deleteComment, fetchComments } from "@/infra/rationaleCommentApi"
 import * as styles from "./RationalePanel.css"
 
@@ -70,7 +70,7 @@ export function RationalePanel({ node }: Props) {
                 <p className={styles.layerLabel} style={{ color: LAYER_COLOR[node.layer] }}>
                     {LAYER_LABEL_MAP[node.layer]}
                 </p>
-                <p className={styles.layerName}>{node.figmaId}</p>
+                <p className={styles.layerName}>{layerDisplayName(node.figmaId)}</p>
             </div>
 
             {/* コメント追加フォーム */}

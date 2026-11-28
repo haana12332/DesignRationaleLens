@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import type { PointerEvent as ReactPointerEvent } from "react"
+import type { PointerEvent as ReactPointerEvent, ReactNode } from "react"
 
 import type { Offset, Point, Viewport } from "@/domain/canvas"
 import { screenToWorld, worldToScreen } from "@/domain/canvas"
@@ -18,10 +18,20 @@ type Props = {
     selectedLayerNodeId: string | null
     onPan: (offset: Offset) => void
     onZoom: (screenPoint: Point, factor: number) => void
+    /** 要素のドラッグが始まったときに呼ばれる（undo 用に移動前の位置を記録するために使う） */
+    onMoveElementStart?: (id: string) => void
     /** 要素をドラッグ移動したときのワールド座標デルタ */
     onMoveElement: (id: string, dx: number, dy: number) => void
+    /** ドラッグ移動が完了したときに呼ばれる（DB 保存用） */
+    onMoveElementEnd?: (id: string) => void
     /** レイヤーノードの選択変更（null = 選択解除） */
     onSelectLayerNode: (id: string | null) => void
+    /** GUI 成果物の上・選択枠の下に重ねる追加表示（ワールド座標で描画される）。プロトタイプモードで使う */
+    overlay?: ReactNode
+    /** 背景の点のグリッドを出すか（既定は出す） */
+    showGrid?: boolean
+    /** 設計根拠が付いたレイヤー（オレンジの枠線で囲む）。省略時は何も出さない */
+    rationaleNodeIds?: ReadonlySet<string>
 }
 
 const CLICK_TOLERANCE = 3
@@ -47,7 +57,7 @@ type DragState =
  */
 function Canvas({
     viewport, elements, layerNodes, layerBBoxes,
-    selectedLayerNodeId, onPan, onZoom, onMoveElement, onSelectLayerNode,
+    selectedLayerNodeId, onPan, onZoom, onMoveElementStart, onMoveElement, onMoveElementEnd, onSelectLayerNode, overlay, showGrid = true, rationaleNodeIds,
 }: Props) {
     const rootRef = useRef<HTMLDivElement>(null)
     const dragRef = useRef<DragState | null>(null)
@@ -55,7 +65,7 @@ function Canvas({
     /**
      * クリック・ホバーの対象となるレイヤーノードを選択状態に応じて絞り込む。
      *
-     * - 未選択: P_ レベル（parentId === null）のみ
+     * - 未選択: 最上位の層ノード（parentId === null。P_ とは限らない）のみ
      * - 選択中:
      *     同一層の兄弟ノード（選択中ノード自身は除く）
      *   ＋ 選択中ノードの直下の子ノード
@@ -162,6 +172,7 @@ function Canvas({
         dragRef.current = hit
             ? { mode: "element", id: hit.id, start: screen, last: screen, moved: false }
             : { mode: "canvas", start: screen, last: screen, moved: false }
+        if (hit) onMoveElementStart?.(hit.id)
     }
 
     function handlePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
@@ -198,6 +209,10 @@ function Canvas({
         const drag = dragRef.current
         dragRef.current = null
 
+        if (drag?.mode === "element" && drag.moved) {
+            onMoveElementEnd?.(drag.id)
+        }
+
         if (drag && !drag.moved && event.type === "pointerup") {
             const world = screenToWorld(toScreen(event), viewport)
             const hitId = findLayerAtPoint(world)
@@ -220,7 +235,7 @@ function Canvas({
     // 点のグリッド
     const gridStep = GRID_SIZE * viewport.zoom
     const background =
-        gridStep >= 8
+        showGrid && gridStep >= 8
             ? {
                   backgroundImage: `radial-gradient(circle, ${styles.dotColor} 1px, transparent 1px)`,
                   backgroundSize: `${gridStep}px ${gridStep}px`,
@@ -231,6 +246,7 @@ function Canvas({
     return (
         <div
             ref={rootRef}
+            data-log-region="canvas"
             className={`${styles.root}${hoveredLayerNodeId ? ` ${styles.rootLayerHovered}` : ""}`}
             style={background}
             onPointerDown={handlePointerDown}
@@ -264,6 +280,28 @@ function Canvas({
                             />
                         ),
                     )}
+
+                    {overlay}
+
+                    {/* 設計根拠が付いたレイヤーの枠線（ホバー・選択の枠より下に描く） */}
+                    {rationaleNodeIds && rationaleNodeIds.size > 0 &&
+                        layerNodes.map((node) => {
+                            if (!rationaleNodeIds.has(node.id)) return null
+                            const local = layerBBoxes.get(node.id)
+                            if (!local) return null
+                            const element = elements.find((e) => e.id === node.svgId)
+                            if (!element) return null
+                            return (
+                                <rect
+                                    key={`rationale-${node.id}`}
+                                    className={styles.layerRationaleOverlay}
+                                    x={element.x + local.x}
+                                    y={element.y + local.y}
+                                    width={local.width}
+                                    height={local.height}
+                                />
+                            )
+                        })}
 
                     {/* レイヤーオーバーレイ: ホバー輪郭・選択ハイライト */}
                     {layerNodes.map((node) => {

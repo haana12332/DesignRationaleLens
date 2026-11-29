@@ -346,7 +346,8 @@ function OverlayLayer({ overlay, ui, viewport, scale, nodes, bboxes, actions, hi
     const allActions: PageAction[] = closeLayer
         ? [...actions.filter((a) => a.sourceLayerNodeId !== closeLayer), { kind: "close", sourceLayerNodeId: closeLayer }]
         : actions
-    const pos = previewPlacement(overlay.appearance, viewport, ui)
+    // 設定した表示場所（中央・左上 … ・手動）に出す
+    const pos = previewPlacement(overlay.position, viewport, ui)
 
     return (
         <div className={styles.overlayRoot} data-overlay={overlay.id}>

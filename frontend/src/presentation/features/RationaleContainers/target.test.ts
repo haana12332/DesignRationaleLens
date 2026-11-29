@@ -15,7 +15,7 @@ const link: ScreenTransition = {
 const overlay: Overlay = {
     id: "o1", name: "O_Toast", screenArtifactId: "s1", overlayArtifactId: "s3", sourceLayerNodeId: "n1",
     trigger: { type: "user_action", detail: "" }, appearance: "popup", contextPreserved: true,
-    dismiss: [{ type: "outside_click" }], closeLayerNodeId: null,
+    dismiss: [{ type: "outside_click" }], position: { type: "center" }, closeLayerNodeId: null,
 }
 
 describe("resolveRationaleTargets（モードによらない）", () => {

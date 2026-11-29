@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
 import { emptyPayload, hasContent } from '@/domain/designDecision'
-import type { Overlay } from '../entities/Overlay'
+import type { Overlay, OverlayPresetPosition } from '../entities/Overlay'
 import {
     defaultOverlay,
     dismissTimeoutMs,
     findOverlayBySource,
     hasDismiss,
+    normalizePosition,
     overlaysForScreen,
+    positionToManual,
     previewPlacement,
     toggleDismiss,
     validateOverlay,
@@ -68,13 +70,36 @@ describe('引き当て', () => {
     })
 })
 
-describe('配置', () => {
-    it('プレビューではポップアップ・フェードインは中央、スライドインは下寄せ。はみ出すときは左上', () => {
-        const viewport = { width: 375, height: 800 }
-        expect(previewPlacement('popup', viewport, { width: 275, height: 200 })).toEqual({ left: 50, top: 300 })
-        expect(previewPlacement('fade_in', viewport, { width: 275, height: 200 })).toEqual({ left: 50, top: 300 })
-        expect(previewPlacement('slide_in', viewport, { width: 375, height: 300 })).toEqual({ left: 0, top: 500 })
-        expect(previewPlacement('popup', viewport, { width: 500, height: 900 })).toEqual({ left: 0, top: 0 })
+describe('表示場所', () => {
+    const viewport = { width: 375, height: 800 }
+    const ui = { width: 275, height: 200 }
+
+    it('選択肢は表示枠の端・中央に合わせる', () => {
+        const at = (type: OverlayPresetPosition) => previewPlacement({ type }, viewport, ui)
+        expect(at('center')).toEqual({ left: 50, top: 300 })
+        expect(at('top_left')).toEqual({ left: 0, top: 0 })
+        expect(at('top_center')).toEqual({ left: 50, top: 0 })
+        expect(at('top_right')).toEqual({ left: 100, top: 0 })
+        expect(at('bottom_left')).toEqual({ left: 0, top: 600 })
+        expect(at('bottom_center')).toEqual({ left: 50, top: 600 })
+        expect(at('bottom_right')).toEqual({ left: 100, top: 600 })
+    })
+
+    it('表示枠より大きければ左上に合わせる。手動は指定した位置そのまま', () => {
+        expect(previewPlacement({ type: 'bottom_right' }, viewport, { width: 500, height: 900 })).toEqual({ left: 0, top: 0 })
+        expect(previewPlacement({ type: 'manual', x: 24, y: -10 }, viewport, ui)).toEqual({ left: 24, top: -10 })
+    })
+
+    it('手動に切り替えると、いま見えている位置を X・Y にする', () => {
+        expect(positionToManual({ type: 'bottom_center' }, viewport, ui)).toEqual({ type: 'manual', x: 50, y: 600 })
+    })
+
+    it('表示場所がない（以前の）オーバレイは、スライドインなら下中央、ほかは中央', () => {
+        expect(normalizePosition(undefined, 'slide_in')).toEqual({ type: 'bottom_center' })
+        expect(normalizePosition(null, 'popup')).toEqual({ type: 'center' })
+        expect(normalizePosition({ type: 'top_right' }, 'slide_in')).toEqual({ type: 'top_right' })
+        expect(normalizePosition({ type: 'manual', x: 5, y: 'x' }, 'fade_in')).toEqual({ type: 'manual', x: 5, y: 0 })
+        expect(normalizePosition({ type: 'somewhere' }, 'fade_in')).toEqual({ type: 'center' })
     })
 })
 

@@ -1047,3 +1047,23 @@ ALTER TABLE rationale_comments
     );
 
 CREATE INDEX IF NOT EXISTS rationale_comments_component_state_id_idx ON rationale_comments(component_state_id);
+
+-- ----------------------------------------------------------------
+-- オーバレイの表示場所（028）
+-- ----------------------------------------------------------------
+ALTER TABLE overlays
+    ADD COLUMN IF NOT EXISTS position_type TEXT,
+    ADD COLUMN IF NOT EXISTS position_x DOUBLE PRECISION NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS position_y DOUBLE PRECISION NOT NULL DEFAULT 0;
+
+UPDATE overlays
+SET position_type = CASE WHEN appearance = 'slide_in' THEN 'bottom_center' ELSE 'center' END
+WHERE position_type IS NULL;
+
+ALTER TABLE overlays ALTER COLUMN position_type SET DEFAULT 'center';
+ALTER TABLE overlays ALTER COLUMN position_type SET NOT NULL;
+
+ALTER TABLE overlays DROP CONSTRAINT IF EXISTS overlays_position_type_check;
+ALTER TABLE overlays ADD CONSTRAINT overlays_position_type_check CHECK (
+    position_type IN ('center', 'top_left', 'top_center', 'top_right', 'bottom_left', 'bottom_center', 'bottom_right', 'manual')
+);

@@ -18,6 +18,21 @@ export type OverlayDismiss = { type: 'timeout'; ms: number } | { type: 'outside_
 
 export type OverlayDismissType = OverlayDismiss['type']
 
+/** 表示場所の選択肢（Figma のオーバレイの位置と同じ） */
+export type OverlayPresetPosition =
+    | 'center'
+    | 'top_left'
+    | 'top_center'
+    | 'top_right'
+    | 'bottom_left'
+    | 'bottom_center'
+    | 'bottom_right'
+
+/** 表示場所。手動は、表示枠の左上からの位置（px） */
+export type OverlayPosition = { type: OverlayPresetPosition } | { type: 'manual'; x: number; y: number }
+
+export type OverlayPositionType = OverlayPosition['type']
+
 export type Overlay = {
     id: string
     /** 表示名（ふつうは重ねる UI の成果物の名前） */
@@ -33,6 +48,8 @@ export type Overlay = {
     /** コンテキストの保持。オーバレイの定義そのものなので常に保持する */
     contextPreserved: true
     dismiss: OverlayDismiss[]
+    /** 表示枠の中のどこに重ねるか */
+    position: OverlayPosition
     /** 「×」にする、重ねる UI の中のレイヤー（LayerNode.id）。null なら右上に × を自動で付ける */
     closeLayerNodeId: string | null
 }
@@ -52,6 +69,18 @@ export const DISMISS_LABEL: Record<OverlayDismissType, string> = {
     timeout: '時間経過',
     outside_click: '背景（オーバレイの外）を押す',
     close_button: '×ボタンを押す',
+}
+
+/** 表示場所の名前。並びは設定画面の 3 × 3 の格子（中段は中央だけ）と同じ */
+export const POSITION_LABEL: Record<OverlayPositionType, string> = {
+    top_left: '左上',
+    top_center: '上中央',
+    top_right: '右上',
+    center: '中央',
+    bottom_left: '左下',
+    bottom_center: '下中央',
+    bottom_right: '右下',
+    manual: '手動',
 }
 
 /** コンテキストの保持は固定値。表示だけする */

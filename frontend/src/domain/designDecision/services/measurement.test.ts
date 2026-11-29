@@ -71,7 +71,7 @@ describe('メジャーの保存', () => {
     })
 
     it('保存の前の整形（normalizePayload）でメジャーが消えない', () => {
-        const choice = findRecordChoice('arrangement', 'attribute') ?? findRecordChoice('object_purpose', 'component')!
+        const choice = findRecordChoice('arrangement', 'attribute') ?? findRecordChoice('object_creation', 'component')!
         const payload = withMeasurements({ comment: '余白をそろえた' }, [m])
         expect(measurementsOf(normalizePayload(choice.spec, payload))).toEqual([m])
     })

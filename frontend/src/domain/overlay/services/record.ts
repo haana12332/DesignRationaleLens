@@ -22,6 +22,8 @@ export const OVERLAY_DESIGN: DecisionTypeDefinition = {
     code: OVERLAY_DESIGN_CODE,
     order: 0,
     name: 'オーバレイ設計',
+    // 判断型ではないので docs/domain.md の英語名はない。操作ログ（edit recod）にも出てこない
+    englishName: 'overlayDesign',
     definition: 'メインの文脈（画面）を維持したまま、一時的に追加のレイヤー（情報・操作）を重ねて表示する設計',
     reviewQuestions: 'なぜ画面を切り替えずに重ねるのか？ いつ現れて、どうすれば閉じられるのか？',
     attributeTypes: [],

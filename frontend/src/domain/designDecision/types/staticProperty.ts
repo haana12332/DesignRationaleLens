@@ -4,9 +4,12 @@ import { v } from '../entities/AttributeValue'
 import { defineDecisionType } from '../entities/DesignDecisionType'
 
 /**
- * #1 静的プロパティの調整判断（static_property）
- * オブジェクトの寸法・座標・余白・色・タイポグラフィーなど、静的な視覚プロパティを決定する判断。
- * padding 以外は Figma 由来の属性。
+ * #4 静的プロパティの調整判断（static_property）
+ * 寸法・座標・余白・色・タイポグラフィーなど、オブジェクトの静的な見た目を決める判断。
+ * 出典: スプレッドシート「[重要]設計時の判断型一覧」。
+ * 一覧表では、ページ（画面サイズ＝想定デバイス）〜原子で起きる。各状態のプロパティ調整もこれ。
+ * padding・target_device 以外は Figma 由来の属性。
+ * 以前の判断型「想定デバイスの選択判断」（target_device）は、ページのプロパティ「想定デバイス」になった（migrations/027）。
  */
 
 // ---- 値の形（変えるときはここを書き換える） ----
@@ -33,10 +36,15 @@ const figmaNode = { owners: ['node'], layerTypes: null, figmaOrigin: true } as c
 
 export const staticProperty = defineDecisionType({
     code: 'static_property',
-    order: 1,
+    order: 4,
     name: '静的プロパティの調整判断',
-    definition: 'オブジェクトの寸法・座標・余白・色・タイポグラフィーなど、静的な視覚プロパティを決定する判断',
-    reviewQuestions: 'この寸法・座標は何から制約を受けているのか？ 制約理由は？',
+    englishName: 'staticPropertyDetermineType',
+    // 以前の「想定デバイスの選択判断」の操作ログも、ここ（ページの想定デバイス）に取り込む
+    logAliases: ['targetDeviceDetermineType'],
+    // 属性の設計根拠の見出しはプロパティ名から作る（例: サイズの調整）
+    propertyHeading: true,
+    definition: '寸法・座標・余白・色・タイポグラフィーなど、オブジェクトの静的な見た目を決める判断',
+    reviewQuestions: '寸法・座標・余白・塗・線・タイポグラフィーの調整理由は？ なぜこのデバイスを前提にしているのか？',
     attributeTypes: [
         defineAttributeType({ ...figmaNode, code: 'x', definition: '親からの相対 x 座標（px）。ページはキャンバス上の絶対座標', nodeKinds: null, value: position }),
         defineAttributeType({ ...figmaNode, code: 'y', definition: '親からの相対 y 座標（px）。ページはキャンバス上の絶対座標', nodeKinds: null, value: position }),
@@ -62,9 +70,15 @@ export const staticProperty = defineDecisionType({
                 layerTypes: ['template', 'organism', 'molecule', 'atom'], figmaOrigin: false, value: padding,
             }),
         ),
+        // ページの画面サイズ（想定デバイス）。研究者が入力する
+        defineAttributeType({
+            code: 'target_device', definition: '想定する対象デバイス（画面サイズ）', owners: ['node'], nodeKinds: null,
+            layerTypes: ['page'], figmaOrigin: false,
+            value: v.undecided(), // 形は未定
+        }),
     ],
     // 属性（右）に記録する。どの属性かは「プロパティ」として選ぶ
     record: {
-        attribute: { places: ['template', 'organism', 'molecule', 'atom'], label: '静的プロパティ', fields: [{ key: 'comment', label: 'コメント', kind: 'text' }] },
+        attribute: { places: ['page', 'template', 'organism', 'molecule', 'atom'], label: '静的プロパティ', fields: [{ key: 'comment', label: 'コメント', kind: 'text' }] },
     },
 })

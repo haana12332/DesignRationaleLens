@@ -3,8 +3,9 @@ import { v } from '../entities/AttributeValue'
 import { defineDecisionType } from '../entities/DesignDecisionType'
 
 /**
- * #4 動的プロパティの調整判断（dynamic_property）
- * 条件に応じた表示・非表示、スクロール時の挙動、レスポンシブ対応など、動的な振る舞いを決定する判断。
+ * #5 動的プロパティの調整判断（dynamic_property）
+ * スクロール時の挙動やレスポンシブ対応など、オブジェクトの動的な振る舞いを決める判断。
+ * 出典: スプレッドシート「[重要]設計時の判断型一覧」。一覧表では、テンプレート〜原子で起きる。
  */
 const manualNode = {
     owners: ['node'], nodeKinds: null,
@@ -13,10 +14,13 @@ const manualNode = {
 
 export const dynamicProperty = defineDecisionType({
     code: 'dynamic_property',
-    order: 4,
+    order: 5,
     name: '動的プロパティの調整判断',
-    definition: '条件に応じた表示・非表示、スクロール時の挙動、レスポンシブ対応など、動的な振る舞いを決定する判断',
-    reviewQuestions: 'どのような条件で表示が切り替わるのか？ 枠が広がると中はどうなるのか？',
+    englishName: 'dynamicPropertyDetermineType',
+    // 属性の設計根拠の見出しはプロパティ名から作る（例: サイズの調整）
+    propertyHeading: true,
+    definition: 'スクロール時の挙動やレスポンシブ対応など、オブジェクトの動的な振る舞いを決める判断',
+    reviewQuestions: 'スクロール時にこの挙動を選んだ理由は？ 枠が広がると中はどうなるのか？',
     attributeTypes: [
         // 形は未定
         defineAttributeType({ ...manualNode, code: 'visibility', definition: '表示・非表示の条件', value: v.undecided() }),

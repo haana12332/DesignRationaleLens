@@ -4,8 +4,10 @@ import { v } from '../entities/AttributeValue'
 import { defineDecisionType } from '../entities/DesignDecisionType'
 
 /**
- * #5 状態遷移の設計判断（state_transition）
- * 操作によって引き起こされる遷移先・アニメーション・初期状態・戻り時の状態・渡す値など、状態遷移の全挙動を決定する判断。
+ * #9 状態遷移の設計判断（state_transition）
+ * 操作によって起きる遷移先・アニメーション・遷移先の初期状態・戻ったときの状態・渡す値など、状態遷移の振る舞いすべてを決める判断。
+ * 出典: スプレッドシート「[重要]設計時の判断型一覧」。一覧表では、状態遷移リンクで起きる（起点の選定・操作領域・遷移方法・トリガー・影響範囲・アニメーション・
+ * 遷移先の初期状態・遷移元の扱い・戻ったときの状態）。
  * すべて遷移リンクの属性（研究者が入力）。
  */
 
@@ -24,10 +26,11 @@ const link = { owners: ['link'], nodeKinds: null, layerTypes: null, figmaOrigin:
 
 export const stateTransition = defineDecisionType({
     code: 'state_transition',
-    order: 5,
+    order: 9,
     name: '状態遷移の設計判断',
-    definition: '操作によって引き起こされる遷移先・アニメーション・初期状態・戻り時の状態・渡す値など、状態遷移の全挙動を決定する判断',
-    reviewQuestions: 'この操作は他のどこに影響するのか？ 戻ってきたとき、どの状態が残っているのか？',
+    englishName: 'stateTransitionDetermineType',
+    definition: '操作によって起きる遷移先・アニメーション・遷移先の初期状態・戻ったときの状態・渡す値など、状態遷移の振る舞いすべてを決める判断',
+    reviewQuestions: 'なぜその遷移の方法なのか？ この操作は他のどこに影響するのか？ 戻ってきたとき、どの状態が残っているのか？',
     attributeTypes: [
         defineAttributeType({ ...link, code: 'impact_scope', definition: '状態変化が及ぶ範囲', value: impactScope }),
         defineAttributeType({ ...link, code: 'animation', definition: '遷移のアニメーション', value: animation }),

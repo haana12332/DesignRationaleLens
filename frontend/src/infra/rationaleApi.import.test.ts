@@ -44,13 +44,15 @@ describe("HTML ログの取り込み", () => {
         )
         expect(rows).toHaveLength(1)
         expect(rows[0]).toMatchObject({
-            determineType: "class_or_token_reuse",
+            // 以前の「流用」の名前も、トークン・クラスの設計判断として取り込む
+            determineType: "token_class_design",
             content: "同じ画面のギフトラッピング欄でもすでに使っているチェックボックスを選んだ。",
             // 操作の種類（プロパティ変更）は付けない
             operationContent: "格納先: EC → O_cart_item",
             target: { kind: "component", layerNodeId: "n-checkbox" },
             payload: {
                 title: "格納先: EC → O_cart_item",
+                // 以前の「流用」のコメントも、採用理由（comment）に入る
                 comment: "同じ画面のギフトラッピング欄でもすでに使っているチェックボックスを選んだ。",
                 targetLayer: "atom",
                 snapshots: [{ dataUrl: "data:image/png;base64,AAAA" }],
@@ -74,7 +76,7 @@ describe("HTML ログの取り込み", () => {
         expect("title" in rows[0].payload).toBe(false)
     })
 
-    it("単数形の stateDetermineType も状態として取り込む。判断型・コメントがない行は数えて飛ばす", () => {
+    it("以前の stateDetermineType も状態設計として取り込む。判断型・コメントがない行は数えて飛ばす", () => {
         const { rows, stats } = parseRationaleHtml(
             html([
                 row({ element: "A_checkbox", changes: "", code: "stateDetermineType", comment: "最初は全部チェック" }),
@@ -83,8 +85,16 @@ describe("HTML ログの取り込み", () => {
             ]),
             nodes,
         )
-        expect(rows.map((r) => r.determineType)).toEqual(["state"])
+        expect(rows.map((r) => r.determineType)).toEqual(["state_design"])
         expect(rows[0].target).toEqual({ kind: "component", layerNodeId: "n-checkbox" })
         expect(stats).toMatchObject({ rawTotal: 3, skippedNoDetermineType: 1, skippedNoContent: 1 })
+    })
+
+    it("以前の「目的」の名前も、トークン・クラスの設計判断の採用理由の欄に取り込む", () => {
+        const { rows } = parseRationaleHtml(
+            html([row({ element: "A_checkbox", changes: "", code: "classOrTokenPurposeDetermineType", layer: "Attribute", comment: "ブランド色" })]),
+            nodes,
+        )
+        expect(rows[0]).toMatchObject({ determineType: "token_class_design", payload: { comment: "ブランド色" } })
     })
 })

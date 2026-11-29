@@ -12,7 +12,7 @@ import { isAttributeUsed } from './propertyGroups'
  */
 
 /** 設計根拠を入力する場所（画面の上での区分） */
-export type RecordView = 'component' | 'attribute' | 'link'
+export type RecordView = 'component' | 'attribute' | 'link' | 'state'
 
 /** 選べる判断型 1 つ分 */
 export type RecordChoice = {
@@ -27,9 +27,9 @@ export type RecordChoice = {
 /** どの判断型にも付けられる画像（参考にした UI・検討したほかの案など）。複数枚 */
 export const IMAGES_FIELD: RecordField = { key: 'images', label: '画像', kind: 'images' }
 
-/** 記録項目に画像がなければ、最後に画像（複数枚）を足す */
+/** 記録項目に画像がなければ、最後に画像（複数枚）を足す（images: false の判断型には足さない） */
 export function withImages(spec: RecordSpec): RecordSpec {
-    if (spec.fields.some((f) => f.key === IMAGES_FIELD.key)) return spec
+    if (spec.images === false || spec.fields.some((f) => f.key === IMAGES_FIELD.key)) return spec
     return { ...spec, fields: [...spec.fields, IMAGES_FIELD] }
 }
 
@@ -45,6 +45,7 @@ function choice(decision: DecisionTypeDefinition, target: RecordTarget): RecordC
  * - component … 層ノードを見ているときの左コンテナ
  * - attribute … 層ノードを見ているときの右コンテナ
  * - link      … 状態遷移リンクのコンテナ
+ * - state     … 状態グループの 1 つの状態（place はその状態のノードの層）
  */
 export function recordableChoices(view: RecordView, place: RecordPlace): RecordChoice[] {
     const result: RecordChoice[] = []
@@ -80,9 +81,14 @@ export function hasContent(spec: RecordSpec, payload: RationalePayload): boolean
     return spec.fields.some((f) => isFilled(payload[f.key]))
 }
 
-/** メインのコメント（先頭の text 項目）。一覧の見出しや DB の content に使う */
+/** メインのコメントを入れる項目（main の印がある text 項目。なければ先頭の text 項目） */
+export function mainTextField(spec: RecordSpec): RecordField | null {
+    return spec.fields.find((f) => f.kind === 'text' && f.main) ?? spec.fields.find((f) => f.kind === 'text') ?? null
+}
+
+/** メインのコメント（mainTextField の値）。一覧の見出しや DB の content に使う */
 export function mainComment(spec: RecordSpec, payload: RationalePayload): string {
-    const field = spec.fields.find((f) => f.kind === 'text')
+    const field = mainTextField(spec)
     const value = field ? payload[field.key] : null
     return typeof value === 'string' ? value : ''
 }

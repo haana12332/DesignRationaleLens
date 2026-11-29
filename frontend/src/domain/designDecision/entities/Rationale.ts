@@ -15,7 +15,7 @@ export type RationalePayload = Record<string, RationaleFieldValue>
 
 export type Rationale = {
     id: string
-    /** 判断型の code（例: object_purpose） */
+    /** 判断型の code（例: object_creation） */
     determineType: string
     /** 付け先の種類 */
     target: RecordTarget

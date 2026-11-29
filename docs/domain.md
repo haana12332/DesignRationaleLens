@@ -24,25 +24,34 @@
 |状態遷移リンク|ある状態から別の状態へ変化する有向の関係リンク。ページ遷移とコンポーネントの状態遷移の両方を含む（旧称：動的な設計、動的な振る舞い）|StateTransition|state transition|
 |属性|GUI 要素が持つ値（位置・サイズ・色など）。単独では決まらず、他の要素や自身の別の属性によって決まる|Attribute|attribute|
 |レイヤー|ツール内で見せる GUI の階層構造（Figma のレイヤーパネル風）|Layer|—|
+|状態グループ|同じコンポーネントの別の状態（別ページに置いたノード）のまとまり。構造型ビューで、すべての状態の設計根拠を 1 つのコンテナに並べる|ComponentStateGroup|—|
+|状態|状態グループの 1 要素。レイヤーノード 1 つに状態名（例: 通常 / メニュー開）を付けたもの|ComponentState|—|
+|基本状態|状態グループの代表の状態。状態によらない（すべての状態に共通の）設計根拠はここに記録する|BaseState|—|
+|状態の設計根拠|状態そのもの（ComponentState）に付ける設計根拠。判断型は「状態設計」だけで、記録するのは作成理由と起きる条件の 2 つ|StateRationale|—|
 
 ---
 
-## 設計時の判断型（12種類）
+## 設計時の判断型（9種類）
 
-|#|用語|英語名|定義|設計プロセス分類|レビュー者が抱く疑問（代表例）|
-|---|---|---|---|---|---|
-|1|静的プロパティの調整判断|staticPropertyDetermineType|オブジェクトの寸法・座標・余白・色・タイポグラフィーなど、静的な視覚プロパティを決定する判断|グローバル制約、ローカル制約、外部根拠、設計前提|この寸法・座標は何から制約を受けているのか？ 制約理由は？|
-|2|各下位オブジェクトの必要性と組み合わせ採用判断|childCompositionDetermineType|設計対象に必要な下位オブジェクト（フレーム・分子・原子）を特定し、その組み合わせを採用するかを決定する判断|要件根拠、設計前提、外部根拠|なぜこの組み合わせなのか？ なぜこれが必要なのか？|
-|3|オブジェクトの目的の明示|objectPurposeDetermineType|オブジェクト・状態・遷移リンクに名前を付け、その目的を明示する判断|目的|このオブジェクトの目的は？|
-|4|動的プロパティの調整判断|dynamicPropertyDetermineType|条件に応じた表示・非表示、スクロール時の挙動、レスポンシブ対応など、動的な振る舞いを決定する判断|要件根拠、設計前提、外部根拠、グローバル制約、ローカル制約|どのような条件で表示が切り替わるのか？ 枠が広がると中はどうなるのか？|
-|5|状態遷移の設計判断|stateTransitionDetermineType|操作によって引き起こされる遷移先・アニメーション・初期状態・戻り時の状態・渡す値など、状態遷移の全挙動を決定する判断|設計前提、要件根拠、外部根拠、グローバル制約|この操作は他のどこに影響するのか？ 戻ってきたとき、どの状態が残っているのか？|
-|6|オブジェクトの配置（順序・間隔）の判断|arrangementDetermineType|画面内における要素の並び順と間隔を決定する判断|外部根拠、設計前提、要件根拠、グローバル制約、ローカル制約|どうしてこの順序なのか？ なぜこの2つは近いのか？|
-|7|クラス・デザイントークンの目的の明示|classOrTokenPurposeDetermineType|クラスやデザイントークンに名前を付け、その目的と使用意図を明示する判断|目的|このクラスの目的は？ 使用場所は？|
-|8|既存クラス・デザイントークンの使用判断|classOrTokenReuseDetermineType|既存のクラスやデザイントークンをそのまま流用するかどうかを決定する判断|設計前提|採用理由は？|
-|9|インタラクションの設計判断|interactionDetermineType|ユーザー操作の起点となるオブジェクト・操作領域・トリガーおよび遷移方法を決定する判断|ローカル制約、グローバル制約、外部根拠、設計前提|その操作で遷移するとユーザーに分かるのか？|
-|10|状態の設計判断|stateDetermineType|オブジェクトに追加するバリアント（状態）とその発生条件を決定する判断|要件根拠、設計前提、外部根拠|この状態はいつ現れるのか？|
-|11|データ入力の設計判断|dataInputDetermineType|入力フィールドの仕様・選択の制約・検証ルールを決定する判断|要件根拠、設計前提|何をどう入力すればいいのか？ なぜその制限なのか？|
-|12|想定デバイスの選択判断|targetDeviceDetermineType|設計の前提となる対象デバイスを選択・決定する判断|設計前提|なぜこのデバイスを前提にしているのか？|
+出典: スプレッドシート「[重要]設計時の判断型一覧」（[定義・一覧表・集計表](https://docs.google.com/spreadsheets/d/1nf_LYeaLQ4VHhnI06rQJsM_OjLkkYOLUOFiqCPj9sW0)）。
+コードでは `frontend/src/domain/designDecision/types/` に 1 種 1 ファイルで定義し、`DESIGN_DECISION_TYPES` に表の順で並べる。
+
+|#|用語|英語名|code|定義|記録する層（集計表）|レビュー者が抱く疑問（代表例）|
+|---|---|---|---|---|---|---|
+|1|オブジェクトの作成|objectCreationDetermineType|object_creation|オブジェクトや状態遷移リンクを作る理由を決める判断|ページ・テンプレート・有機体・分子・原子・状態遷移リンク|このオブジェクト（状態遷移リンク）の作成理由は？|
+|2|オブジェクトの担当範囲|objectScopeDetermineType|object_scope|オブジェクトがやること・やらないことと、その範囲にした理由を決める判断|ページ・有機体・分子|このオブジェクトの担当範囲は？ その範囲にした理由は？|
+|3|トークン・クラスの設計判断|tokenClassDesignDetermineType|token_class_design|既存のクラスやデザイントークンを、その目的のまま流用するか、新しく作るかを決める判断|テンプレート・有機体・分子・原子（クラスはコンポーネント、トークンは属性に記録）|このクラス（デザイントークン）の作成理由は？ 採用理由は？|
+|4|静的プロパティの調整判断|staticPropertyDetermineType|static_property|寸法・座標・余白・色・タイポグラフィーなど、オブジェクトの静的な見た目を決める判断|ページ（画面サイズ・想定デバイス）・テンプレート・有機体・分子・原子|寸法・座標・余白・塗・線・タイポグラフィーの調整理由は？ なぜこのデバイスを前提にしているのか？|
+|5|動的プロパティの調整判断|dynamicPropertyDetermineType|dynamic_property|スクロール時の挙動やレスポンシブ対応など、オブジェクトの動的な振る舞いを決める判断|テンプレート・有機体・分子・原子|スクロール時にこの挙動を選んだ理由は？ 枠が広がると中はどうなるのか？|
+|6|オブジェクトの配置(順序・間隔)の判断|arrangementDetermineType|arrangement|オブジェクトの中にある複数のオブジェクトの並び順と間隔を決める判断|テンプレート・有機体・分子|配置順序の理由は？ 間隔幅の理由は？|
+|7|状態設計|stateDesignDetermineType|state_design|状態を作る理由と、その状態が起きる条件を決める判断|有機体・分子・原子（状態グループの各状態にも付ける）|その状態の作成理由は？ この状態はいつ現れるのか？|
+|8|データ入力の設計判断|dataInputDetermineType|data_input|入力欄の仕様・選択の制約・検証ルールを決める判断|分子|何をどう入力すればいいのか？ なぜその制限なのか？|
+|9|状態遷移の設計判断|stateTransitionDetermineType|state_transition|操作によって起きる遷移先・アニメーション・遷移先の初期状態・戻ったときの状態・渡す値など、状態遷移の振る舞いすべてを決める判断|状態遷移リンク|なぜその遷移の方法なのか？ この操作は他のどこに影響するのか？ 戻ってきたとき、どの状態が残っているのか？|
+
+> 以前の 11 種からの変更（migrations/027）：「オブジェクトの目的の明示」→ #1、「各下位オブジェクトの必要性と組み合わせ採用判断」→ #2、
+> 「クラスの採用判断」「デザイントークンの採用判断」（さらに前は「クラス・デザイントークンの目的の明示」「既存クラス・デザイントークンの使用判断」）→ #3、
+> 「状態の設計判断」→ #7、「想定デバイスの選択判断」→ #4 のページのプロパティ「想定デバイス」。
+> 以前の英語名で書かれた操作ログは、各判断型の `logAliases` で新しい判断型として取り込む。
 
 ---
 
@@ -154,6 +163,25 @@ classDiagram
         updated_at: timestamp
     }
 
+    class ComponentStateGroups {
+        id: uuid PK
+        project_id: uuid FK
+        name: string
+        created_at: timestamp
+        updated_at: timestamp
+    }
+
+    class ComponentStates {
+        id: uuid PK
+        group_id: uuid FK
+        node_id: uuid FK UNIQUE
+        state_name: string
+        is_base: boolean
+        sort_order: integer
+        created_at: timestamp
+        updated_at: timestamp
+    }
+
     class DesignDecisions {
         id: uuid PK
         attribute_id: uuid FK
@@ -242,18 +270,15 @@ classDiagram
 
     class DetermineTypes {
         <<enumeration>>
+        object_creation
+        object_scope
+        token_class_design
         static_property
-        child_composition
-        object_purpose
         dynamic_property
-        state_transition
         arrangement
-        class_or_token_purpose
-        class_or_token_reuse
-        interaction
-        state
+        state_design
         data_input
-        target_device
+        state_transition
     }
 
     Users "1" -- "*" Projects : 作成
@@ -266,6 +291,10 @@ classDiagram
     Nodes "1" -- "*" Attributes
     Links "1" -- "*" Attributes
     Attributes "1" -- "1" DesignDecisions
+    Projects "1" -- "*" ComponentStateGroups
+    ComponentStateGroups "1" -- "*" ComponentStates
+    ComponentStates "0..1" -- "1" Nodes : 状態
+    ComponentStates "1" -- "*" DesignDecisions : 状態の設計根拠
 
     Users ..> UserRoles
     Nodes ..> LayerTypes
@@ -337,17 +366,15 @@ classDiagram
 
 |DetermineTypes|付く attribute_type|
 |---|---|
-|static_property|x, y, width, height, opacity, fill, stroke, corner_radius, path, image_ref, characters, font_family, font_size, font_weight, line_height, letter_spacing, text_align, padding|
-|arrangement|order, gap|
-|child_composition|composition|
-|object_purpose|purpose|
-|class_or_token_purpose / class_or_token_reuse|class_or_token|
+|object_creation|purpose|
+|object_scope|composition|
+|token_class_design|class_or_token|
+|static_property|x, y, width, height, opacity, fill, stroke, corner_radius, path, image_ref, characters, font_family, font_size, font_weight, line_height, letter_spacing, text_align, padding_top, padding_right, padding_bottom, padding_left, target_device（ページだけ）|
 |dynamic_property|visibility, scroll_behavior, responsive|
-|state|variant|
+|arrangement|order, gap|
+|state_design|variant|
 |data_input|input_format, selection_rule, validation_rule|
-|interaction|link_source, hit_area, trigger, transition_method|
 |state_transition|impact_scope, animation, initial_state, source_handling, return_state, passed_values|
-|target_device|target_device|
 
 ### 不変条件
 
@@ -362,6 +389,7 @@ classDiagram
 ### 未決事項
 
 - `variant`：1つのノードに状態が複数あるとき、不変条件4（同じ種類は1行）の例外にするか。また、状態ごとに変わる属性の値（ホバー時の fill など）をどう持つか。#5（SVG 取り込み仕様）とあわせて決める。
+  - **決定（状態グループ）**：別の状態は別ページのノードとして置き、それらを `ComponentStateGroups` / `ComponentStates` で「同じコンポーネントの状態」としてまとめる。設計根拠は今までどおり各ノード（各状態）に付け、表示のときにグループのすべての状態を 1 つのコンテナに並べる。状態によらない設計根拠は基本状態（`is_base`）のノードに記録する。1 つのノードが入れるグループは 1 つだけで、同じページの中のノードは同じグループに入れない（migrations/023）。状態そのものにも設計根拠（状態設計：作成理由と起きる条件）を付けられる（`rationale_comments.component_state_id`、migrations/024）。構造型ビューでは、左コンテナの「状態」欄に状態ごとの小さなキャンバスと状態の設計根拠を並べ、研究者は「＋ 状態を追加」を押してから、レイヤーツリー（またはキャンバスのクリック）で別の状態のコンポーネントを選んで加える。
 - `Attributes` と `DesignDecisions` が 1 対 1 でよいか（1つの属性に複数の判断が付く場合があるか）。
 - 制約（属性から属性への関係）の相手の属性を、どこに持つか。
 

@@ -4,6 +4,7 @@ import {
   getLayerNodeIdsWithRationalesHandler,
   getLinkRationalesHandler,
   getOverlayRationalesHandler,
+  getStateRationalesHandler,
   getProjectRationalesHandler,
   getUnlinkedRationalesHandler,
   importProjectRationalesHandler,
@@ -19,6 +20,7 @@ rationalesRouter.post('/layer-nodes/rationale-presence', getLayerNodeIdsWithRati
 rationalesRouter.get('/layer-nodes/:id/rationales', getNodeRationalesHandler);
 rationalesRouter.get('/links/:sourceLayerNodeId/rationales', getLinkRationalesHandler);
 rationalesRouter.get('/overlays/:id/rationales', getOverlayRationalesHandler);
+rationalesRouter.get('/component-states/:id/rationales', getStateRationalesHandler);
 rationalesRouter.get('/projects/:id/rationales', getProjectRationalesHandler);
 rationalesRouter.get('/projects/:id/rationales/unlinked', getUnlinkedRationalesHandler);
 rationalesRouter.post('/projects/:id/rationales/import', importProjectRationalesHandler);

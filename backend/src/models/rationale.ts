@@ -3,7 +3,7 @@ import { supabase } from '../config/supabase';
 // ----------------------------------------------------------------
 // 型定義
 // ----------------------------------------------------------------
-export type RationaleTargetKind = 'component' | 'attribute' | 'link' | 'overlay';
+export type RationaleTargetKind = 'component' | 'attribute' | 'link' | 'overlay' | 'state';
 
 export interface RationaleResponse {
   id: string;
@@ -35,7 +35,8 @@ export type RationaleTargetInput =
   | { kind: 'component'; layerNodeId: string }
   | { kind: 'attribute'; layerNodeId: string; attributeType: string }
   | { kind: 'link'; sourceLayerNodeId: string }
-  | { kind: 'overlay'; overlayId: string };
+  | { kind: 'overlay'; overlayId: string }
+  | { kind: 'state'; stateId: string };
 
 export interface CreateRationaleRequest {
   target: RationaleTargetInput;
@@ -61,6 +62,7 @@ export interface TargetColumns {
   attribute_id: string | null;
   screen_transition_id: string | null;
   overlay_id: string | null;
+  component_state_id: string | null;
 }
 
 export const UNLINKED_COLUMNS: TargetColumns = {
@@ -68,10 +70,11 @@ export const UNLINKED_COLUMNS: TargetColumns = {
   attribute_id: null,
   screen_transition_id: null,
   overlay_id: null,
+  component_state_id: null,
 };
 
 const COLUMNS =
-  'id, layer_node_id, attribute_id, screen_transition_id, overlay_id, project_id, content, determine_type, payload, operation_content, created_at, updated_at';
+  'id, layer_node_id, attribute_id, screen_transition_id, overlay_id, component_state_id, project_id, content, determine_type, payload, operation_content, created_at, updated_at';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function toResponse(row: any, attributeTypes?: Map<string, string>): RationaleResponse {
@@ -81,7 +84,9 @@ function toResponse(row: any, attributeTypes?: Map<string, string>): RationaleRe
       ? 'link'
       : row.overlay_id
         ? 'overlay'
-        : 'component';
+        : row.component_state_id
+          ? 'state'
+          : 'component';
   return {
     id: row.id,
     determineType: row.determine_type,
@@ -171,6 +176,24 @@ export async function selectOverlayRationales(overlayId: string): Promise<Ration
   return (data ?? []).map((r) => toResponse(r));
 }
 
+/** 状態（状態グループの 1 要素）に付いた設計根拠 */
+export async function selectStateRationales(stateId: string): Promise<RationaleResponse[]> {
+  const { data, error } = await supabase
+    .from('rationale_comments')
+    .select(COLUMNS)
+    .eq('component_state_id', stateId)
+    .order('created_at', { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r) => toResponse(r));
+}
+
+/** 状態があるか */
+export async function componentStateExists(stateId: string): Promise<boolean> {
+  const { data, error } = await supabase.from('component_states').select('id').eq('id', stateId).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data !== null;
+}
+
 /** オーバレイがあるか */
 export async function overlayExists(overlayId: string): Promise<boolean> {
   const { data, error } = await supabase.from('overlays').select('id').eq('id', overlayId).maybeSingle();
@@ -203,6 +226,7 @@ export interface RationaleRow {
   attribute_id?: string;
   screen_transition_id?: string;
   overlay_id?: string;
+  component_state_id?: string;
   determine_type: string;
   content: string;
   payload: Record<string, unknown>;
@@ -300,6 +324,7 @@ export async function selectUnlinkedRationales(projectId: string, layer?: string
     .is('attribute_id', null)
     .is('screen_transition_id', null)
     .is('overlay_id', null)
+    .is('component_state_id', null)
     .order('created_at', { ascending: true })
     .order('id', { ascending: true });
 

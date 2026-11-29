@@ -1,0 +1,52 @@
+@baseUrl = http://localhost:3000
+# 既存プロジェクトの id と、別々のページにある同じコンポーネントのレイヤーノード id に置き換える
+@projectId = 00000000-0000-0000-0000-000000000000
+@nodeDefault = 00000000-0000-0000-0000-000000000001
+@nodeMenuOpen = 00000000-0000-0000-0000-000000000002
+@nodeThird = 00000000-0000-0000-0000-000000000003
+
+### 一覧
+GET {{baseUrl}}/api/projects/{{projectId}}/state-groups
+
+### グループを作る（最初の状態が基本状態になる）
+# @name createGroup
+POST {{baseUrl}}/api/projects/{{projectId}}/state-groups
+Content-Type: application/json
+
+{
+  "name": "O_header",
+  "states": [
+    { "layerNodeId": "{{nodeDefault}}", "stateName": "通常" },
+    { "layerNodeId": "{{nodeMenuOpen}}", "stateName": "メニュー開" }
+  ]
+}
+
+### 状態を足す
+@groupId = {{createGroup.response.body.id}}
+# @name addState
+POST {{baseUrl}}/api/state-groups/{{groupId}}/states
+Content-Type: application/json
+
+{ "layerNodeId": "{{nodeThird}}", "stateName": "検索中" }
+
+### 同じノードをもう一度足す → 409
+POST {{baseUrl}}/api/state-groups/{{groupId}}/states
+Content-Type: application/json
+
+{ "layerNodeId": "{{nodeThird}}", "stateName": "重複" }
+
+### グループ名を変える
+PATCH {{baseUrl}}/api/state-groups/{{groupId}}
+Content-Type: application/json
+
+{ "name": "ヘッダー" }
+
+### 3 つ目の状態を基本状態にする（元の基本状態は外れる）
+@thirdStateId = {{addState.response.body.states[2].id}}
+PATCH {{baseUrl}}/api/component-states/{{thirdStateId}}
+Content-Type: application/json
+
+{ "isBase": true, "stateName": "検索中（基本）" }
+
+### 状態を外す（残りが 1 つ以下ならグループごと消える）
+DELETE {{baseUrl}}/api/component-states/{{thirdStateId}}

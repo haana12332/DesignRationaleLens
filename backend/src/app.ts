@@ -10,6 +10,7 @@ import { attributesRouter } from './routes/attributes';
 import { rationalesRouter } from './routes/rationales';
 import { experimentRouter } from './routes/experiment';
 import { requirementImagesRouter } from './routes/requirementImages';
+import { stateGroupsRouter } from './routes/stateGroups';
 
 const app = express();
 
@@ -41,4 +42,5 @@ app.use('/api', attributesRouter); // /api/projects/:id/attributes, /api/gui-art
 app.use('/api', rationalesRouter); // /api/layer-nodes/:id/rationales, /api/links/:id/rationales, /api/rationales
 app.use('/api/experiment', experimentRouter); // 被験者実験の操作ログ（/api/experiment/sessions など）
 app.use('/api', requirementImagesRouter); // /api/projects/:id/requirement-images, /api/requirement-images/:id
+app.use('/api', stateGroupsRouter); // /api/projects/:id/state-groups, /api/state-groups/:id, /api/component-states/:id
 export { app };

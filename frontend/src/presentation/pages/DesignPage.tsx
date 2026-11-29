@@ -10,6 +10,7 @@ import type { PrototypeUseCases } from "@/application/prototype"
 import type { RationaleView } from "@/domain/project"
 import { DEFAULT_RATIONALE_VIEW } from "@/domain/project"
 import { actionSourceIds } from "@/domain/prototype"
+import { stateNodeIds as collectStateNodeIds } from "@/domain/stateGroup"
 import { ApiError } from "@/infra/apiClient"
 import { fetchProjects } from "@/infra/projectApi"
 import { saveGuiArtifact, fetchGuiArtifacts, deleteGuiArtifact, updateArtifactPosition, restoreLayerNodes } from "@/infra/guiArtifactApi"
@@ -23,7 +24,7 @@ import { ModeToolbar } from "@/presentation/features/ModeToolbar"
 import type { EditorMode } from "@/presentation/features/ModeToolbar"
 import { PrototypeOverlay } from "@/presentation/features/PrototypeOverlay"
 import { PrototypePanel } from "@/presentation/features/PrototypePanel"
-import { RationaleContainers, resolveRationaleTarget } from "@/presentation/features/RationaleContainers"
+import { RationaleContainers, rationaleTargetKey, resolveRationaleTargets } from "@/presentation/features/RationaleContainers"
 import { buildPropertyOptions } from "@/presentation/features/RationaleContainers/sections/propertyOptions"
 import { RationaleImportModal } from "@/presentation/features/RationaleImport/RationaleImportModal"
 import { UnlinkedRationalePanel } from "@/presentation/features/UnlinkedRationalePanel/UnlinkedRationalePanel"
@@ -35,6 +36,7 @@ import { useNodeAttributes } from "@/presentation/hooks/useNodeAttributes"
 import { useNodeKinds } from "@/presentation/hooks/useNodeKinds"
 import { usePrototype } from "@/presentation/hooks/usePrototype"
 import { useLayerNodeIdsWithRationales } from "@/presentation/hooks/useRationales"
+import { useStateGroups } from "@/presentation/hooks/useStateGroups"
 import { LayerPickContext } from "@/presentation/hooks/layerPick"
 import type { LayerPickContextValue, LayerPickRequest } from "@/presentation/hooks/layerPick"
 import { shrinkSvgImages } from "@/presentation/utils/shrinkSvgImages"
@@ -350,19 +352,25 @@ export function DesignPage({ canvasUseCases, guiElementUseCases, layerTreeUseCas
         [editor.layerNodes, showRationaleMarks],
     )
     const rationaleNodeIds = useLayerNodeIdsWithRationales(layerNodeIds)
+    // 状態グループ（同じコンポーネントの別の状態）。構造型で設計根拠を見ているときに使う
+    const { groups: stateGroups } = useStateGroups(projectId)
+    const stateNodeIds = useMemo(() => collectStateNodeIds(stateGroups), [stateGroups])
+    // 状態の追加・編集（研究者用）。構造型で設計根拠を見ていて、被験者が課題を解いていないときだけ
+    const canManageStates = reviewMode && structureView && experiment.phase !== "answering"
     const selectedNodeKind = selectedNode ? nodeKinds.get(selectedNode.id) ?? null : null
 
     // 右サイドバーは、ノードを選んでいて、設計根拠の表示がオフのときだけ出す
     const showRightSidebar = selectedNode !== null && !reviewMode
 
-    // 設計根拠コンテナの表示対象。デザインモードは選択ノード、
-    // プロトタイプモードはそのノードのリンク（画面遷移かオーバレイ）だけ
-    const rationaleTarget = resolveRationaleTarget(
-        mode,
+    // 設計根拠コンテナの表示対象（モードによらない）。選択ノードの左右のコンテナに加えて、
+    // そのノードを起点とするリンク（画面遷移かオーバレイ）があれば、リンク線の下にそのコンテナも出す
+    const rationaleTargets = resolveRationaleTargets(
         selectedNode,
         selectedNode ? prototype.findScreenTransition(selectedNode.id) : null,
         selectedNode ? prototype.findOverlay(selectedNode.id) : null,
     )
+    // 構造型で設計根拠を見ているか（リンクの起点の印・リンク線をモードによらず出す）
+    const structureReview = reviewMode && structureView
 
     return (
         <LayerPickContext.Provider value={layerPick}>
@@ -378,9 +386,11 @@ export function DesignPage({ canvasUseCases, guiElementUseCases, layerTreeUseCas
                     onImportLogClick={() => setShowImportModal(true)}
                     onDeleteElement={handleDeleteElement}
                     orphanElements={orphanElements}
-                    actionNodeIds={mode === "prototype" ? actionNodeIds : undefined}
+                    // リンクの起点の印は、プロトタイプモードと、構造型で設計根拠を見ているときに出す
+                    actionNodeIds={mode === "prototype" || structureReview ? actionNodeIds : undefined}
                     nodeKinds={nodeKinds}
                     rationaleNodeIds={showRationaleMarks ? rationaleNodeIds : undefined}
+                    stateNodeIds={reviewMode && structureView ? stateNodeIds : undefined}
                     pick={pickRequest ? { prompt: pickRequest.prompt, error: pickError, onCancel: layerPick.cancel } : null}
                 />
 
@@ -404,17 +414,34 @@ export function DesignPage({ canvasUseCases, guiElementUseCases, layerTreeUseCas
                         rationaleNodeIds={showRationaleMarks ? rationaleNodeIds : undefined}
                         overlay={
                             <>
-                                {reviewMode && structureView && (
+                                {/* 構造型で設計根拠を見ているとき：選択中のノードのリンク線と、ほかのリンクの起点の印（コンテナの下に描く） */}
+                                {structureReview && mode !== "prototype" && (
+                                    <PrototypeOverlay
+                                        variant="review"
+                                        elements={editor.elements}
+                                        layerNodes={editor.layerNodes}
+                                        layerBBoxes={layerBBoxes}
+                                        prototype={prototype.state}
+                                        selectedLayerNodeId={editor.selectedLayerNodeId}
+                                        zoom={editor.viewport.zoom}
+                                    />
+                                )}
+                                {structureReview && rationaleTargets.map((target) => (
                                     <RationaleContainers
-                                        target={rationaleTarget}
+                                        key={rationaleTargetKey(target)}
+                                        target={target}
                                         elements={editor.elements}
                                         layerNodes={editor.layerNodes}
                                         layerBBoxes={layerBBoxes}
                                         attributesByNode={attributes.byNode}
                                         nodeKind={selectedNodeKind}
                                         zoom={editor.viewport.zoom}
+                                        stateGroups={stateGroups}
+                                        projectId={projectId}
+                                        // 被験者が課題を解いている間は、状態の追加・編集（研究者用）を出さない
+                                        canManageStates={canManageStates}
                                     />
-                                )}
+                                ))}
                                 {mode === "prototype" && (
                                     <PrototypeOverlay
                                         elements={editor.elements}

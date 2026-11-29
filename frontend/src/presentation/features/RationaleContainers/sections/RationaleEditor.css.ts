@@ -286,3 +286,21 @@ export const propBox = style({
     fontSize: 13,
     overflowWrap: "anywhere",
 })
+
+/** 画像を付ける枠（ドロップ・ファイル選択。貼り付けは編集中の枠全体で受ける） */
+export const imageDrop = style({
+    alignSelf: "stretch",
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "flex-start",
+    gap: 8,
+    padding: "10px 12px",
+    borderRadius: 6,
+    border: `1px dashed ${vars.color.border}`,
+    transition: "border-color 0.12s, background 0.12s",
+})
+
+/** 画像をドラッグして重ねているとき */
+export const imageDropActive = style({ borderColor: vars.color.accent, background: "rgba(24,160,251,0.08)" })
+
+export const imageDropHint = style({ fontSize: 11, color: vars.color.textMuted, lineHeight: 1.8 })

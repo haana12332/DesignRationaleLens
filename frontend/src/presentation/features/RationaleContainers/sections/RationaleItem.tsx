@@ -1,17 +1,27 @@
 import { useEffect, useId, useState } from "react"
-import type { KeyboardEvent, ReactNode } from "react"
+import type { ClipboardEvent, KeyboardEvent, ReactNode } from "react"
 
 import editIconRaw from "@/assets/icon-edit.svg?raw"
 import type { RationalePayload, RecordChoice, RecordField } from "@/domain/designDecision"
 import {
-    hasContent, measurementsOf, normalizePayload, SNAPSHOTS_KEY, TITLE_KEY, titleOf, withMeasurements,
+    hasContent, mainTextField, measurementsOf, normalizePayload, SNAPSHOTS_KEY, TITLE_KEY, titleOf, withMeasurements,
 } from "@/domain/designDecision"
 
 import * as measurementStyles from "../measurement/Measurement.css"
 import { MeasurementEditor } from "../measurement/MeasurementEditor"
 import { useMeasurementContext } from "../measurement/MeasurementContext"
+import { asImages, filesToImages, pastedImageFiles } from "@/presentation/utils/imageFiles"
+
 import { FieldEditor, FieldView } from "./fields"
 import * as styles from "./RationaleEditor.css"
+
+const isImageField = (f: RecordField) => f.kind === "image" || f.kind === "images"
+
+/** 画像の欄に入っている枚数 */
+function imageCountOf(field: RecordField, value: RationalePayload[string]): number {
+    if (field.kind === "images") return asImages(value).length
+    return value && typeof value === "object" && !Array.isArray(value) && value.dataUrl ? 1 : 0
+}
 
 /** 操作ログから取り込んだ「記録時の画面」の表示（記録項目ではないので編集はしない） */
 const SNAPSHOTS_FIELD: RecordField = { key: SNAPSHOTS_KEY, label: "記録時の画面", kind: "images" }
@@ -27,7 +37,8 @@ type Props = {
     /** 属性の設計根拠のとき、項目の後ろに「プロパティ」として出す（Figma 風の値の表示） */
     property?: ReactNode
     editing: boolean
-    onStartEdit: () => void
+    /** 修正に入る。渡さなければ（読み取り専用）鉛筆ボタンを出さない */
+    onStartEdit?: () => void
     onCancel: () => void
     onSave: (payload: RationalePayload) => Promise<void>
     /** 保存済みのものだけ消せる */
@@ -48,6 +59,11 @@ export function RationaleItem(props: Props) {
     const title = titleOf(payload, choice.label)
     const customTitle = title !== choice.label
     const typeHint = `${choice.decision.name}\nレビュー者の疑問: ${choice.decision.reviewQuestions}`
+
+    // 画像（記録項目の画像・記録時の画面）が 1 枚でもあるか
+    const snapshotCount = asImages(payload[SNAPSHOTS_KEY]).length
+    const hasAnyImage =
+        snapshotCount > 0 || choice.spec.fields.some((f) => isImageField(f) && imageCountOf(f, payload[f.key]) > 0)
 
     // メジャー: レビュー者がこの設計根拠にホバーしている間、キャンバスに出す
     const measurementContext = useMeasurementContext()
@@ -85,7 +101,7 @@ export function RationaleItem(props: Props) {
                         {title}
                     </span>
                 )}
-                {!editing && (
+                {!editing && onStartEdit && (
                     <button
                         type="button"
                         className={styles.iconButton}
@@ -113,13 +129,16 @@ export function RationaleItem(props: Props) {
                 <ItemEditor {...props} />
             ) : (
                 <div className={onlyLists ? styles.twoColumns : undefined}>
-                    {choice.spec.fields.map((f) => (
-                        <div key={f.key} className={styles.field}>
-                            <p className={styles.fieldLabel}>{f.label}</p>
-                            <FieldView field={f} value={payload[f.key]} />
-                        </div>
-                    ))}
-                    {Array.isArray(payload[SNAPSHOTS_KEY]) && (
+                    {choice.spec.fields
+                        // 画像が 1 枚でもあれば、空の画像の欄（「（画像なし）」）は見出しごと出さない
+                        .filter((f) => !(hasAnyImage && isImageField(f) && imageCountOf(f, payload[f.key]) === 0))
+                        .map((f) => (
+                            <div key={f.key} className={styles.field}>
+                                <p className={styles.fieldLabel}>{f.label}</p>
+                                <FieldView field={f} value={payload[f.key]} />
+                            </div>
+                        ))}
+                    {snapshotCount > 0 && (
                         <div className={styles.field}>
                             <p className={styles.fieldLabel}>記録時の画面</p>
                             <FieldView field={SNAPSHOTS_FIELD} value={payload[SNAPSHOTS_KEY]} />
@@ -144,6 +163,8 @@ function ItemEditor({ choice, payload, onSave, onCancel, extraEditor, canSave = 
     const [error, setError] = useState<string | null>(null)
     const spec = choice.spec
     const onlyLists = spec.fields.every((f) => f.kind === "list")
+    // 開いたときに入力を始める項目（メインのコメント。なければ先頭の項目）
+    const mainKey = mainTextField(spec)?.key ?? spec.fields[0]?.key
 
     // 編集中のメジャーは、ホバーしていなくてもキャンバスに出し続ける（置いた位置を見ながら直せる）
     const show = useMeasurementContext()?.show
@@ -173,6 +194,23 @@ function ItemEditor({ choice, payload, onSave, onCancel, extraEditor, canSave = 
         }
     }
 
+    /** 編集中に画像を貼り付けたら（Ctrl+V）、画像の欄に足す。文字の貼り付けはそのまま */
+    async function handlePaste(e: ClipboardEvent) {
+        const files = pastedImageFiles(e)
+        if (!files) return
+        const field = spec.fields.find((f) => f.kind === "images") ?? spec.fields.find((f) => f.kind === "image")
+        if (!field) return
+        try {
+            const added = await filesToImages(files)
+            setDraft((d) =>
+                field.kind === "images" ? { ...d, [field.key]: [...asImages(d[field.key]), ...added] } : { ...d, [field.key]: added[0] ?? null },
+            )
+            setError(null)
+        } catch (err) {
+            setError((err as Error).message)
+        }
+    }
+
     function handleKeyDown(e: KeyboardEvent) {
         if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
             e.preventDefault()
@@ -184,7 +222,7 @@ function ItemEditor({ choice, payload, onSave, onCancel, extraEditor, canSave = 
     }
 
     return (
-        <div onKeyDown={handleKeyDown}>
+        <div onKeyDown={handleKeyDown} onPaste={(e) => void handlePaste(e)} data-rationale-editor>
             {/* タイトル（空なら判断型の名前を使う） */}
             <input
                 className={styles.titleInput}
@@ -195,14 +233,14 @@ function ItemEditor({ choice, payload, onSave, onCancel, extraEditor, canSave = 
             />
             {extraEditor}
             <div className={onlyLists ? styles.twoColumns : undefined}>
-                {spec.fields.map((f, i) => (
+                {spec.fields.map((f) => (
                     <div key={f.key} className={styles.field}>
                         <p className={styles.fieldLabel}>{f.label}</p>
                         <FieldEditor
                             field={f}
                             value={draft[f.key]}
                             onChange={(value) => setDraft((d) => ({ ...d, [f.key]: value }))}
-                            autoFocus={i === 0 && !extraEditor}
+                            autoFocus={f.key === mainKey && !extraEditor}
                         />
                     </div>
                 ))}

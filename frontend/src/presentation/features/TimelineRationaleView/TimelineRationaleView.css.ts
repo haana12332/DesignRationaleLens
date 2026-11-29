@@ -85,16 +85,7 @@ export const cardImageWrapper = style({
     minHeight: 0,
     padding: "8px 15px",
     borderBottom: `1px solid ${vars.color.border}`,
-    overflowY: "auto",
-    overflowX: "hidden",
-})
-
-/** 画像本体: ラッパー幅（370px）に追従、高さは自然比率 */
-export const cardImage = style({
-    width: "100%",
-    height: "auto",
-    display: "block",
-    borderRadius: 4,
+    overflow: "hidden",
 })
 
 /** ② 操作内容エリア（下部に固定、縮まない） */

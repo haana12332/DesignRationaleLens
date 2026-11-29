@@ -10,6 +10,7 @@ import {
     fetchLinkRationales,
     fetchNodeRationales,
     fetchOverlayRationales,
+    fetchStateRationales,
     fetchProjectRationales,
     fetchUnlinkedRationales,
     linkRationale,
@@ -56,6 +57,15 @@ export function useOverlayRationales(overlayId: string | null) {
         queryKey: ["rationales", "overlay", overlayId],
         queryFn: () => fetchOverlayRationales(overlayId!),
         enabled: !!overlayId,
+    })
+}
+
+/** 状態（状態グループの 1 要素）の設計根拠 */
+export function useStateRationales(stateId: string | null) {
+    return useQuery({
+        queryKey: ["rationales", "state", stateId],
+        queryFn: () => fetchStateRationales(stateId!),
+        enabled: !!stateId,
     })
 }
 

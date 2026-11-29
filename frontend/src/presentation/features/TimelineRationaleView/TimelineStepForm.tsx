@@ -8,7 +8,7 @@ import type { LayerNode } from "@/domain/layerTree"
 import { LAYER_LABEL_MAP, layerDisplayName } from "@/domain/layerTree"
 import type { TimelineStepInput } from "@/infra/rationaleApi"
 import type { PropertyOption } from "@/presentation/features/RationaleContainers/sections/RationaleList"
-import { imageToDataUrl } from "@/presentation/utils/imageToDataUrl"
+import { filesToImages, imageFilesFrom } from "@/presentation/utils/imageFiles"
 
 import * as styles from "./TimelineStepForm.css"
 
@@ -184,7 +184,7 @@ export function TimelineStepForm({ initial, stepNumber, saving, onSave, onClose,
         const imageFiles = files.filter((f) => f.type.startsWith("image/"))
         if (imageFiles.length === 0) return
         try {
-            const added = await Promise.all(imageFiles.map(async (f) => ({ dataUrl: await imageToDataUrl(f) })))
+            const added = await filesToImages(imageFiles)
             setImages((prev) => [...prev, ...added])
             setError(null)
         } catch (err) {
@@ -193,8 +193,9 @@ export function TimelineStepForm({ initial, stepNumber, saving, onSave, onClose,
     }
 
     function handlePaste(e: React.ClipboardEvent) {
-        const files = Array.from(e.clipboardData.files)
-        if (files.some((f) => f.type.startsWith("image/"))) {
+        // スクリーンショットは clipboardData.items にだけ入ることがあるので、両方から取る
+        const files = imageFilesFrom(e.clipboardData)
+        if (files.length > 0) {
             e.preventDefault()
             void addFiles(files)
         }
@@ -387,7 +388,7 @@ export function TimelineStepForm({ initial, stepNumber, saving, onSave, onClose,
                     onDrop={(e) => {
                         e.preventDefault()
                         setDragOver(false)
-                        void addFiles(Array.from(e.dataTransfer.files))
+                        void addFiles(imageFilesFrom(e.dataTransfer))
                     }}
                 >
                     <span>

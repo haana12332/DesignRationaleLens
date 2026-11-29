@@ -1,5 +1,5 @@
 import { useState } from "react"
-import type { KeyboardEvent } from "react"
+import type { ClipboardEvent, KeyboardEvent } from "react"
 
 import editIconRaw from "@/assets/icon-edit.svg?raw"
 import type { RationaleImage } from "@/domain/designDecision"
@@ -8,6 +8,8 @@ import type { LayerNode } from "@/domain/layerTree"
 import { LayerLabel } from "@/presentation/components/LayerIcon"
 
 import * as styles from "../RationaleContainers.css"
+import { filesToImages, pastedImageFiles } from "@/presentation/utils/imageFiles"
+
 import { FieldEditor, FieldView } from "./fields"
 import * as editor from "./RationaleEditor.css"
 
@@ -20,6 +22,8 @@ type Props = {
     nodeKind?: string | null
     /** 目的（オブジェクトの目的の設計根拠のコメント）。まだなければ null */
     purpose: string | null
+    /** 目的がまだないとき、代わりに出す基本状態の目的（状態グループのとき） */
+    purposeFallback?: { text: string; stateName: string } | null
     /** 目的に付けた画像 */
     purposeImages: RationaleImage[]
     /** 目的を編集中か（＋ から「オブジェクトの目的」を選んだときも true になる） */
@@ -34,7 +38,7 @@ type Props = {
  * 目的の文章をクリックすると、その場で修正できる。
  */
 export function NodeOverview(props: Props) {
-    const { node, nodeKind, purpose, purposeImages, editingPurpose, onStartEditPurpose } = props
+    const { node, nodeKind, purpose, purposeFallback, purposeImages, editingPurpose, onStartEditPurpose } = props
     return (
         <div className={styles.overview}>
             <div className={styles.componentBlock}>
@@ -57,6 +61,12 @@ export function NodeOverview(props: Props) {
             </div>
             {editingPurpose ? (
                 <PurposeEditor {...props} />
+            ) : !purpose && purposeFallback ? (
+                <p className={`${styles.purposeText} ${editor.fieldText} ${styles.purposeEmpty}`} data-purpose data-purpose-fallback>
+                    {purposeFallback.text}
+                    <br />
+                    （基本状態「{purposeFallback.stateName}」の目的。この状態の目的は鉛筆アイコンから入力）
+                </p>
             ) : (
                 <p
                     className={`${styles.purposeText} ${editor.fieldText} ${purpose ? "" : styles.purposeEmpty}`}
@@ -91,6 +101,19 @@ function PurposeEditor({ purpose, purposeImages, onCancelPurpose, onSavePurpose 
         }
     }
 
+    /** 目的の編集中に画像を貼り付けたら（Ctrl+V）、画像に足す */
+    async function handlePaste(e: ClipboardEvent) {
+        const files = pastedImageFiles(e)
+        if (!files) return
+        try {
+            const added = await filesToImages(files)
+            setImages((prev) => [...prev, ...added])
+            setError(null)
+        } catch (err) {
+            setError((err as Error).message)
+        }
+    }
+
     function handleKeyDown(e: KeyboardEvent) {
         if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
             e.preventDefault()
@@ -102,7 +125,7 @@ function PurposeEditor({ purpose, purposeImages, onCancelPurpose, onSavePurpose 
     }
 
     return (
-        <div className={styles.purposeEditor} onKeyDown={handleKeyDown}>
+        <div className={styles.purposeEditor} onKeyDown={handleKeyDown} onPaste={(e) => void handlePaste(e)}>
             <textarea
                 className={editor.textarea}
                 value={text}

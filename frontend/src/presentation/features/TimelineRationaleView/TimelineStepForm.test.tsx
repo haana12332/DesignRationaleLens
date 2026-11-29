@@ -84,7 +84,7 @@ describe("時系列型の編集: キャンバスの要素に紐づける", () =>
     test("要素の層で選べる判断型だけが出る（原子: 配置はなし、属性はプロパティがあるものだけ、遷移がなければリンクなし）", () => {
         render({ selected: "checkbox" })
         const values = decisionOptions()
-        expect(values).toContain("component:class_or_token_reuse")
+        expect(values).toContain("component:token_class_design")
         expect(values).toContain("attribute:static_property")
         expect(values).not.toContain("attribute:dynamic_property")
         expect(values).not.toContain("component:arrangement")
@@ -99,7 +99,7 @@ describe("時系列型の編集: キャンバスの要素に紐づける", () =>
     test("保存すると、判断型・付け先・タイトル・コメントが判断型の形で渡る", async () => {
         const onSave = vi.fn(async () => {})
         render({ selected: "checkbox", onSave })
-        change(container.querySelector('select[aria-label="判断の種類"]')!, "component:class_or_token_reuse")
+        change(container.querySelector('select[aria-label="判断の種類"]')!, "component:token_class_design")
         // タイトルの入力欄はない。操作内容がそのままタイトルになる
         expect(container.textContent).not.toContain("タイトル（")
         change(container.querySelectorAll("textarea")[0], "格納先: EC → O_cart_item")
@@ -107,7 +107,7 @@ describe("時系列型の編集: キャンバスの要素に紐づける", () =>
         await act(async () => button("保存して閉じる").click())
         expect(onSave).toHaveBeenCalledWith(
             expect.objectContaining({
-                determineType: "class_or_token_reuse",
+                determineType: "token_class_design",
                 target: { kind: "component", layerNodeId: "checkbox" },
                 content: "同じ画面でも使っているチェックボックスを選んだ",
                 // タイトルと操作内容は必ず同じ
@@ -142,12 +142,12 @@ describe("時系列型の編集: キャンバスの要素に紐づける", () =>
 
     test("紐づいたステップを編集で開くと、その要素をキャンバスで選択して見せる", () => {
         const initial: Rationale = {
-            id: "r1", determineType: "object_purpose", target: "component", content: "目的", payload: { comment: "目的" },
+            id: "r1", determineType: "object_creation", target: "component", content: "目的", payload: { comment: "目的" },
             attributeId: null, attributeType: null, operationContent: null, projectId: "p", targetLayerNodeId: "checkbox",
             createdAt: "", updatedAt: "",
         }
         const { onSelectLayerNode } = render({ initial })
         expect(onSelectLayerNode).toHaveBeenCalledWith("checkbox")
-        expect(container.querySelector<HTMLSelectElement>('select[aria-label="判断の種類"]')!.value).toBe("component:object_purpose")
+        expect(container.querySelector<HTMLSelectElement>('select[aria-label="判断の種類"]')!.value).toBe("component:object_creation")
     })
 })

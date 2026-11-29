@@ -48,3 +48,10 @@ export const pickCancel = style({
     fontSize: 10,
     cursor: "pointer",
 })
+
+/** 状態グループに入っているレイヤーの印 */
+export const stateMark = style({
+    marginLeft: 4,
+    fontSize: 11,
+    color: "#a78bfa",
+})

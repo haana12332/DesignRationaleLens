@@ -74,7 +74,7 @@ export function AppHeader({ actions }: Props) {
 
             <nav className={styles.nav} aria-label="ページ">
                 {/* <NavLink className={navClass} to={paths.home()} end>ホーム</NavLink> */}
-                {projectLink("要件定義", paths.requirements)}
+                {projectLink("レビュー依頼書", paths.requirements)}
                 {projectLink("UI設計", paths.design)}
             </nav>
 

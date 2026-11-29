@@ -4,7 +4,7 @@ import type { LayerNode } from "@/domain/layerTree"
 import type { Overlay } from "@/domain/overlay"
 import type { ScreenTransition } from "@/domain/prototype"
 
-import { resolveRationaleTarget } from "./target"
+import { rationaleTargetKey, resolveRationaleTargets } from "./target"
 
 const node: LayerNode = { id: "n1", figmaId: "A_Button", layer: "atom", parentId: "p", order: 0, absorbedIds: [], svgId: "s1" }
 const link: ScreenTransition = {
@@ -18,20 +18,31 @@ const overlay: Overlay = {
     dismiss: [{ type: "outside_click" }], closeLayerNodeId: null,
 }
 
-describe("resolveRationaleTarget", () => {
+describe("resolveRationaleTargets（モードによらない）", () => {
     it("未選択なら何も出さない", () => {
-        expect(resolveRationaleTarget("design", null, null)).toBeNull()
-        expect(resolveRationaleTarget("prototype", null, null)).toBeNull()
+        expect(resolveRationaleTargets(null, link, overlay)).toEqual([])
     })
-    it("デザインモードは選択ノードが対象", () => {
-        expect(resolveRationaleTarget("design", node, link)).toEqual({ kind: "node", node })
+
+    it("リンクのないノードは、そのノード（左右のコンテナ）だけ", () => {
+        expect(resolveRationaleTargets(node, null, null)).toEqual([{ kind: "node", node }])
     })
-    it("プロトタイプモードはリンクがあるときだけ、リンクが対象", () => {
-        expect(resolveRationaleTarget("prototype", node, link)).toEqual({ kind: "link", node, transition: link })
-        expect(resolveRationaleTarget("prototype", node, null)).toBeNull()
+
+    it("画面遷移の起点を選んだら、ノードとリンクの両方を出す", () => {
+        expect(resolveRationaleTargets(node, link)).toEqual([
+            { kind: "node", node },
+            { kind: "link", node, transition: link },
+        ])
     })
-    it("オーバレイの設計根拠はプロトタイプモードだけ。デザインモードではノードが対象", () => {
-        expect(resolveRationaleTarget("prototype", node, null, overlay)).toEqual({ kind: "overlay", node, overlay })
-        expect(resolveRationaleTarget("design", node, null, overlay)).toEqual({ kind: "node", node })
+
+    it("オーバレイの起点を選んだら、ノードとオーバレイの両方を出す", () => {
+        expect(resolveRationaleTargets(node, null, overlay)).toEqual([
+            { kind: "node", node },
+            { kind: "overlay", node, overlay },
+        ])
+    })
+
+    it("描き分けの key は種類ごとに違う", () => {
+        const keys = resolveRationaleTargets(node, link, overlay).map(rationaleTargetKey)
+        expect(new Set(keys).size).toBe(3)
     })
 })

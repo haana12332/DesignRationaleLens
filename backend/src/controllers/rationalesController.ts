@@ -3,6 +3,7 @@ import {
   getNodeRationales,
   getLinkRationales,
   getOverlayRationales,
+  getStateRationales,
   getProjectRationales,
   getLayerNodeIdsWithRationales,
   getUnlinkedRationales,
@@ -16,13 +17,17 @@ import {
 } from '../services/rationalesService';
 import { CreateRationaleRequest, UpdateRationaleRequest, BulkRationaleRow } from '../models/rationale';
 
-/** 設計時の判断型と、オーバレイ設計（overlay）。DB の CHECK 制約と同じ */
+/**
+ * 設計時の判断型 9 種と、オーバレイ設計（overlay）。DB の CHECK 制約（migrations/027）と同じ。
+ * 出典はスプレッドシート「[重要]設計時の判断型一覧」。フロントエンドの domain/designDecision/types と合わせる
+ */
 const DETERMINE_TYPES = new Set([
-  'static_property', 'child_composition', 'object_purpose', 'dynamic_property',
-  'state_transition', 'arrangement', 'class_or_token_purpose', 'class_or_token_reuse',
-  'state', 'data_input', 'target_device',
+  'object_creation', 'object_scope', 'token_class_design', 'static_property', 'dynamic_property',
+  'arrangement', 'state_design', 'data_input', 'state_transition',
   'overlay',
 ]);
+/** 状態（状態グループの 1 要素）に付けられる判断型。「状態設計」だけ（フロントエンドの types/stateDesign.ts と同じ） */
+const STATE_DETERMINE_TYPES = new Set(['state_design']);
 /** payload（画像を含む）の上限 */
 const MAX_PAYLOAD_BYTES = 8 * 1024 * 1024;
 
@@ -45,6 +50,7 @@ function checkTarget(target: unknown): string | null {
   if (target.kind === 'attribute' && isId(target.layerNodeId) && isId(target.attributeType)) return null;
   if (target.kind === 'link' && isId(target.sourceLayerNodeId)) return null;
   if (target.kind === 'overlay' && isId(target.overlayId)) return null;
+  if (target.kind === 'state' && isId(target.stateId)) return null;
   return 'target の形が正しくありません';
 }
 
@@ -91,6 +97,15 @@ export async function getOverlayRationalesHandler(req: Request, res: Response): 
   }
 }
 
+/** GET /api/component-states/:id/rationales  状態に付いた設計根拠 */
+export async function getStateRationalesHandler(req: Request, res: Response): Promise<void> {
+  try {
+    res.json(await getStateRationales(req.params.id));
+  } catch (err) {
+    fail(res, 'getStateRationales', err);
+  }
+}
+
 export async function getProjectRationalesHandler(req: Request, res: Response): Promise<void> {
   try {
     res.json(await getProjectRationales(req.params.id));
@@ -107,7 +122,12 @@ export async function createRationaleHandler(req: Request, res: Response): Promi
   const isOverlayTarget = isObject(body.target) && body.target.kind === 'overlay';
   const overlayProblem =
     isOverlayTarget !== (body.determineType === 'overlay') ? 'オーバレイには determineType = overlay の設計根拠だけを付けられます' : null;
-  const problem = typeProblem ?? checkTarget(body.target) ?? overlayProblem ?? checkBody(body);
+  // 状態には「状態の設計判断」「状態遷移の設計判断」だけを付ける
+  const stateProblem =
+    isObject(body.target) && body.target.kind === 'state' && !STATE_DETERMINE_TYPES.has(String(body.determineType))
+      ? '状態には「状態設計」だけを付けられます'
+      : null;
+  const problem = typeProblem ?? checkTarget(body.target) ?? overlayProblem ?? stateProblem ?? checkBody(body);
   if (problem) {
     res.status(400).json({ error: problem });
     return;
@@ -133,8 +153,8 @@ export async function updateRationaleHandler(req: Request, res: Response): Promi
   const targetProblem =
     !('target' in body) || body.target === null
       ? null
-      : isObject(body.target) && body.target.kind === 'overlay'
-        ? 'オーバレイには付け替えられません'
+      : isObject(body.target) && (body.target.kind === 'overlay' || body.target.kind === 'state')
+        ? 'オーバレイ・状態には付け替えられません'
         : checkTarget(body.target);
   const problem = typeProblem ?? targetProblem ?? checkBody(body);
   if (problem) {

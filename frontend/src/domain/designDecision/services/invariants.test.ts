@@ -13,8 +13,8 @@ const frameNode = { kind: 'node', nodeKind: 'frame', layer: 'organism' } as cons
 const link = { kind: 'link' } as const
 
 describe('判断型と属性の一覧', () => {
-    it('11 種が表の順に並ぶ（#9 はオーバレイ設計として独立したので欠番）', () => {
-        expect(DESIGN_DECISION_TYPES.map((t) => t.order)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12])
+    it('9 種が表の順に並ぶ（スプレッドシートの「定義」シート）', () => {
+        expect(DESIGN_DECISION_TYPES.map((t) => t.order)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9])
     })
 
     it('対応表の属性がすべてある（class_or_token は 1 つにまとまる）', () => {
@@ -33,8 +33,8 @@ describe('判断型と属性の一覧', () => {
         expect([...codes].sort()).toEqual([...table].sort())
     })
 
-    it('class_or_token には #7 と #8 の両方が付く', () => {
-        expect(decisionTypesForAttribute('class_or_token').map((t) => t.code)).toEqual(['class_or_token_purpose', 'class_or_token_reuse'])
+    it('class_or_token（使っているクラス・トークン）にはトークン・クラスの設計判断が付く', () => {
+        expect(decisionTypesForAttribute('class_or_token').map((t) => t.code)).toEqual(['token_class_design'])
     })
 })
 

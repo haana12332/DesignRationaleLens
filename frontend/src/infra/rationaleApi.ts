@@ -1,5 +1,5 @@
 import type { Rationale, RationalePayload, TimelineTarget } from "@/domain/designDecision"
-import { autoTargetForImport, payloadForChoice, specForCode } from "@/domain/designDecision"
+import { autoTargetForImport, findDecisionTypeByEnglishName, payloadForChoice, specForCode } from "@/domain/designDecision"
 import type { LayerNode } from "@/domain/layerTree"
 
 import { apiClient } from "./apiClient"
@@ -10,6 +10,7 @@ export type RationaleTargetInput =
     | { kind: "attribute"; layerNodeId: string; attributeType: string }
     | { kind: "link"; sourceLayerNodeId: string }
     | { kind: "overlay"; overlayId: string }
+    | { kind: "state"; stateId: string }
 
 /** ノードの設計根拠。左（コンポーネント）と右（属性） */
 export type NodeRationales = { component: Rationale[]; attributes: Rationale[] }
@@ -19,6 +20,9 @@ export type LinkRationales = { link: Rationale[] }
 
 /** オーバレイ設計の設計根拠 */
 export type OverlayRationales = { overlay: Rationale[] }
+
+/** 状態（状態グループの 1 要素）の設計根拠 */
+export type StateRationales = { state: Rationale[] }
 
 export async function fetchNodeRationales(layerNodeId: string): Promise<NodeRationales> {
     return apiClient.get<NodeRationales>(`/layer-nodes/${layerNodeId}/rationales`)
@@ -36,6 +40,10 @@ export async function fetchLinkRationales(sourceLayerNodeId: string): Promise<Li
 
 export async function fetchOverlayRationales(overlayId: string): Promise<OverlayRationales> {
     return apiClient.get<OverlayRationales>(`/overlays/${overlayId}/rationales`)
+}
+
+export async function fetchStateRationales(stateId: string): Promise<StateRationales> {
+    return apiClient.get<StateRationales>(`/component-states/${stateId}/rationales`)
 }
 
 export async function fetchProjectRationales(projectId: string): Promise<Rationale[]> {
@@ -83,22 +91,6 @@ export async function linkRationale(id: string, layerNodeId: string): Promise<Ra
 // ----------------------------------------------------------------
 // HTML ログからの一括インポート
 // ----------------------------------------------------------------
-
-const DETERMINE_TYPE_MAP: Record<string, string> = {
-    classOrTokenPurposeDetermineType: "class_or_token_purpose",
-    classOrTokenReuseDetermineType: "class_or_token_reuse",
-    objectPurposeDetermineType: "object_purpose",
-    childCompositionDetermineType: "child_composition",
-    staticPropertyDetermineType: "static_property",
-    dynamicPropertyDetermineType: "dynamic_property",
-    stateTransitionDetermineType: "state_transition",
-    arrangementDetermineType: "arrangement",
-    statesDetermineType: "state",
-    // edit recod の版によっては単数形で書き出される
-    stateDetermineType: "state",
-    dataInputDetermineType: "data_input",
-    targetDeviceDetermineType: "target_device",
-}
 
 const LAYER_MAP: Record<string, string> = {
     Page: "page",
@@ -174,7 +166,15 @@ export function parseRationaleHtml(
             continue
         }
         const rawCode = codeEl.textContent?.trim() ?? ""
-        const determineType = DETERMINE_TYPE_MAP[rawCode]
+
+        // 対象の階層（col 8）
+        const layerCell = cells[8]
+        const layerEl = layerCell.querySelector("small")
+        const targetLayer = layerEl ? (LAYER_MAP[layerEl.textContent?.trim() ?? ""] ?? null) : null
+
+        // 操作ログの判断型は英語名（例: objectCreationDetermineType）で書かれている。
+        // 対応は判断型の定義（englishName・以前の名前は logAliases）にある
+        const determineType = findDecisionTypeByEnglishName(rawCode)?.code
         if (!determineType) {
             skippedNoDetermineType++
             continue
@@ -191,11 +191,6 @@ export function parseRationaleHtml(
         const elementName = cells[4].textContent?.trim() ?? ""
         const link = autoTargetForImport(elementName, determineType, layerNodes, transitionSourceIds)
         if (link.status !== "linked") unlinkedBy[link.status]++
-
-        // 対象の階層（col 8）
-        const layerCell = cells[8]
-        const layerEl = layerCell.querySelector("small")
-        const targetLayer = layerEl ? (LAYER_MAP[layerEl.textContent?.trim() ?? ""] ?? null) : null
 
         // 画像（col 6）
         const imgs = Array.from(cells[6].querySelectorAll("img"))

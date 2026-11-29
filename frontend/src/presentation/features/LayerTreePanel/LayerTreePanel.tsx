@@ -21,6 +21,8 @@ type Props = {
     nodeKinds?: ReadonlyMap<string, string>
     /** 判断型の設計根拠が付いているレイヤー（名前を強調色にする） */
     rationaleNodeIds?: ReadonlySet<string>
+    /** 状態グループに入っているレイヤー（同じコンポーネントの別の状態がある）。印を付ける */
+    stateNodeIds?: ReadonlySet<string>
     /**
      * レイヤーを指定してもらっている最中（メジャーの起点・終点など）。
      * このあいだのクリックは選択ではなく指定になる。上に案内を出す
@@ -122,7 +124,7 @@ function useExpandedIds(nodes: readonly LayerNode[], selectedId: string | null) 
  * 選択中ノードの子孫はすべて薄く色を付け、判断型の設計根拠が付いたノードは名前を強調色にする。
  * 見た目は要件定義ページと共通の Sidebar を使う。
  */
-export function LayerTreePanel({ layerNodes, selectedLayerNodeId, onSelectLayerNode, onImportClick, onImportLogClick, onDeleteElement, orphanElements = [], actionNodeIds, nodeKinds, rationaleNodeIds, pick }: Props) {
+export function LayerTreePanel({ layerNodes, selectedLayerNodeId, onSelectLayerNode, onImportClick, onImportLogClick, onDeleteElement, orphanElements = [], actionNodeIds, nodeKinds, rationaleNodeIds, stateNodeIds, pick }: Props) {
     const children = useMemo(() => buildChildrenMap(layerNodes), [layerNodes])
     const { expandedIds, toggle } = useExpandedIds(layerNodes, selectedLayerNodeId)
     const rows = useMemo(() => buildVisibleRows(children, expandedIds), [children, expandedIds])
@@ -158,8 +160,15 @@ export function LayerTreePanel({ layerNodes, selectedLayerNodeId, onSelectLayerN
                         toggle={hasChildren ? { expanded: expandedIds.has(node.id), onToggle: () => toggle(node.id) } : null}
                         leading={<LayerIcon layer={node.layer} nodeKind={nodeKinds?.get(node.id)} figmaId={node.figmaId} />}
                         trailing={
-                            actionNodeIds?.has(node.id) && (
-                                <span className={styles.actionMark} title="画面遷移・オーバレイあり">↗</span>
+                            (stateNodeIds?.has(node.id) || actionNodeIds?.has(node.id)) && (
+                                <>
+                                    {stateNodeIds?.has(node.id) && (
+                                        <span className={styles.stateMark} title="別の状態あり（状態グループ）">◇</span>
+                                    )}
+                                    {actionNodeIds?.has(node.id) && (
+                                        <span className={styles.actionMark} title="画面遷移・オーバレイあり">↗</span>
+                                    )}
+                                </>
                             )
                         }
                         actions={

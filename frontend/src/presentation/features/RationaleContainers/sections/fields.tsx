@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react"
-import type { ChangeEvent, KeyboardEvent } from "react"
+import type { ChangeEvent, DragEvent, KeyboardEvent, ReactNode } from "react"
 
 import type { RationaleFieldValue, RationaleImage, RecordField } from "@/domain/designDecision"
-import { imageToDataUrl } from "@/presentation/utils/imageToDataUrl"
+import { ImageGallery } from "@/presentation/components/ZoomCanvas"
+import { asImages, filesToImages, imageFilesFrom } from "@/presentation/utils/imageFiles"
 
 import * as styles from "./RationaleEditor.css"
 
@@ -11,8 +12,6 @@ const asList = (v: RationaleFieldValue | undefined): string[] =>
     Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []
 const asImage = (v: RationaleFieldValue | undefined): RationaleImage | null =>
     v && typeof v === "object" && !Array.isArray(v) && v.dataUrl ? v : null
-const asImages = (v: RationaleFieldValue | undefined): RationaleImage[] =>
-    Array.isArray(v) ? v.filter((x): x is RationaleImage => typeof x === "object" && x !== null && !!x.dataUrl) : []
 
 /** 読むときの表示。文字は選択してコピーできる（編集には鉛筆アイコンから入る） */
 export function FieldView({ field, value }: { field: RecordField; value: RationaleFieldValue | undefined }) {
@@ -32,38 +31,16 @@ export function FieldView({ field, value }: { field: RecordField; value: Rationa
             </ul>
         )
     }
-    if (field.kind === "images") {
-        const images = asImages(value)
-        if (images.length === 0) {
-            return (
-                <p className={`${styles.fieldText} ${styles.fieldEmpty}`}>
-                    （画像なし）
-                </p>
-            )
-        }
-        return (
-            <div className={styles.thumbGrid}>
-                {images.map((image, i) => (
-                    <a key={i} href={image.dataUrl} target="_blank" rel="noreferrer" title="クリックで原寸表示">
-                        <img className={styles.thumbSmall} src={image.dataUrl} alt={`${field.label} ${i + 1}`} />
-                    </a>
-                ))}
-            </div>
-        )
-    }
-    const image = asImage(value)
-    if (!image) {
+    // 画像は小さなキャンバスで見る（移動・拡大縮小、⤢ で拡大表示。複数枚は ‹ › で切り替え）
+    const images = field.kind === "images" ? asImages(value) : [asImage(value)].filter((x): x is RationaleImage => x !== null)
+    if (images.length === 0) {
         return (
             <p className={`${styles.fieldText} ${styles.fieldEmpty}`}>
                 （画像なし）
             </p>
         )
     }
-    return (
-        <a href={image.dataUrl} target="_blank" rel="noreferrer" title="クリックで原寸表示">
-            <img className={styles.thumb} src={image.dataUrl} alt={field.label} />
-        </a>
-    )
+    return <ImageGallery images={images} label={field.label} />
 }
 
 /** 長い文章は 3 行で畳み、「続きを読む」で開く。3 行に収まらないかは実際の表示で測る */
@@ -172,92 +149,125 @@ function ListEditor({ items, onChange, autoFocus, label }: { items: string[]; on
     )
 }
 
-/** 画像 1 枚。選ぶとブラウザで縮小して data URL にする */
-function ImageEditor({ image, onChange, label }: { image: RationaleImage | null; onChange: (v: RationaleImage | null) => void; label: string }) {
+/**
+ * 画像を付ける枠。ドロップ・ファイル選択を受け付ける。
+ * 貼り付け（Ctrl+V）は、編集中の設計根拠の枠全体（RationaleItem・目的の編集）で受けて足す（pastedImageFiles）。
+ */
+function ImageDropZone({
+    onFiles, multiple, loading, children,
+}: { onFiles: (files: File[]) => void; multiple: boolean; loading: boolean; children?: ReactNode }) {
     const inputRef = useRef<HTMLInputElement>(null)
+    const [over, setOver] = useState(false)
+
+    function handleDrop(e: DragEvent) {
+        e.preventDefault()
+        setOver(false)
+        const files = imageFilesFrom(e.dataTransfer)
+        if (files.length > 0) onFiles(multiple ? files : files.slice(0, 1))
+    }
+
+    return (
+        <div
+            className={`${styles.imageDrop} ${over ? styles.imageDropActive : ""}`}
+            onDragOver={(e) => {
+                e.preventDefault()
+                setOver(true)
+            }}
+            onDragLeave={() => setOver(false)}
+            onDrop={handleDrop}
+            data-image-drop
+        >
+            {children}
+            <span className={styles.imageDropHint}>
+                画像を貼り付け（Ctrl+V）・ドロップ、または{" "}
+                <button type="button" className={styles.smallButton} onClick={() => inputRef.current?.click()} disabled={loading}>
+                    {loading ? "読み込み中…" : "ファイルを選ぶ"}
+                </button>
+            </span>
+            <input
+                ref={inputRef}
+                type="file"
+                accept="image/*"
+                multiple={multiple}
+                style={{ display: "none" }}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                    const files = Array.from(e.target.files ?? [])
+                    e.target.value = ""
+                    if (files.length > 0) onFiles(files)
+                }}
+            />
+        </div>
+    )
+}
+
+/** 画像を縮小して足す処理（読み込み中・エラーの表示つき） */
+function useAddImages(onAdded: (images: RationaleImage[]) => void) {
     const [error, setError] = useState<string | null>(null)
     const [loading, setLoading] = useState(false)
-
-    async function handleFile(e: ChangeEvent<HTMLInputElement>) {
-        const file = e.target.files?.[0]
-        e.target.value = ""
-        if (!file) return
+    async function add(files: File[]) {
         setError(null)
         setLoading(true)
         try {
-            onChange({ dataUrl: await imageToDataUrl(file) })
+            onAdded(await filesToImages(files))
         } catch (err) {
             setError((err as Error).message)
         } finally {
             setLoading(false)
         }
     }
+    return { add, error, loading }
+}
 
+/** 画像 1 枚 */
+function ImageEditor({ image, onChange, label }: { image: RationaleImage | null; onChange: (v: RationaleImage | null) => void; label: string }) {
+    const { add, error, loading } = useAddImages((added) => onChange(added[0] ?? image))
     return (
         <div className={styles.imageEditor}>
-            {image && <img className={styles.thumb} src={image.dataUrl} alt={label} />}
-            <div style={{ display: "flex", gap: 6 }}>
-                <button type="button" className={styles.smallButton} onClick={() => inputRef.current?.click()} disabled={loading}>
-                    {loading ? "読み込み中…" : image ? "画像を変える" : "画像を選ぶ"}
-                </button>
+            <ImageDropZone onFiles={(files) => void add(files.slice(0, 1))} multiple={false} loading={loading}>
                 {image && (
-                    <button type="button" className={styles.smallButton} onClick={() => onChange(null)}>
-                        画像を外す
-                    </button>
+                    <div className={styles.thumbItem}>
+                        <img className={styles.thumb} src={image.dataUrl} alt={label} />
+                        <button type="button" className={styles.thumbRemove} onClick={() => onChange(null)} aria-label={`${label}を外す`} title="この画像を外す">
+                            ×
+                        </button>
+                    </div>
                 )}
-            </div>
-            <input ref={inputRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleFile} />
+            </ImageDropZone>
             {error && <p className={styles.errorText}>{error}</p>}
         </div>
     )
 }
 
-/** 画像（複数枚）。まとめて選べる。1 枚ずつ外せる */
+/** 画像（複数枚）。まとめて足せる。1 枚ずつ外せる */
 function ImagesEditor({ images, onChange, label }: { images: RationaleImage[]; onChange: (v: RationaleImage[]) => void; label: string }) {
-    const inputRef = useRef<HTMLInputElement>(null)
-    const [error, setError] = useState<string | null>(null)
-    const [loading, setLoading] = useState(false)
-
-    async function handleFiles(e: ChangeEvent<HTMLInputElement>) {
-        const files = Array.from(e.target.files ?? [])
-        e.target.value = ""
-        if (files.length === 0) return
-        setError(null)
-        setLoading(true)
-        try {
-            const added = await Promise.all(files.map(async (file) => ({ dataUrl: await imageToDataUrl(file) })))
-            onChange([...images, ...added])
-        } catch (err) {
-            setError((err as Error).message)
-        } finally {
-            setLoading(false)
-        }
-    }
-
+    // 読み込みの間に別の画像が足されても消えないよう、最新の一覧に足す
+    const latest = useRef(images)
+    useEffect(() => {
+        latest.current = images
+    })
+    const { add, error, loading } = useAddImages((added) => onChange([...latest.current, ...added]))
     return (
         <div className={styles.imageEditor}>
-            {images.length > 0 && (
-                <div className={styles.thumbGrid}>
-                    {images.map((image, i) => (
-                        <div key={i} className={styles.thumbItem}>
-                            <img className={styles.thumbSmall} src={image.dataUrl} alt={`${label} ${i + 1}`} />
-                            <button
-                                type="button"
-                                className={styles.thumbRemove}
-                                onClick={() => onChange(images.filter((_, j) => j !== i))}
-                                aria-label={`${label} ${i + 1} を外す`}
-                                title="この画像を外す"
-                            >
-                                ×
-                            </button>
-                        </div>
-                    ))}
-                </div>
-            )}
-            <button type="button" className={styles.smallButton} onClick={() => inputRef.current?.click()} disabled={loading}>
-                {loading ? "読み込み中…" : "+ 画像を追加"}
-            </button>
-            <input ref={inputRef} type="file" accept="image/*" multiple style={{ display: "none" }} onChange={handleFiles} />
+            <ImageDropZone onFiles={(files) => void add(files)} multiple loading={loading}>
+                {images.length > 0 && (
+                    <div className={styles.thumbGrid}>
+                        {images.map((image, i) => (
+                            <div key={i} className={styles.thumbItem}>
+                                <img className={styles.thumbSmall} src={image.dataUrl} alt={`${label} ${i + 1}`} />
+                                <button
+                                    type="button"
+                                    className={styles.thumbRemove}
+                                    onClick={() => onChange(images.filter((_, j) => j !== i))}
+                                    aria-label={`${label} ${i + 1} を外す`}
+                                    title="この画像を外す"
+                                >
+                                    ×
+                                </button>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </ImageDropZone>
             {error && <p className={styles.errorText}>{error}</p>}
         </div>
     )

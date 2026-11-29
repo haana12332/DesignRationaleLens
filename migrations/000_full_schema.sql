@@ -259,7 +259,7 @@ ALTER TABLE attribute_types DISABLE ROW LEVEL SECURITY;
 
 -- ----------------------------------------------------------------
 -- attribute_type_decision_types: 判断型と属性の対応（多対多）
---   class_or_token のように、1 つの属性に複数の判断型が付くことがある
+--   1 つの属性に複数の判断型が付くこともできる
 -- ----------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS attribute_type_decision_types (
     attribute_type TEXT NOT NULL REFERENCES attribute_types(code) ON DELETE CASCADE,
@@ -274,39 +274,34 @@ ALTER TABLE attribute_type_decision_types DISABLE ROW LEVEL SECURITY;
 --   値の形などを変えたら、ドメインのファイルとここの両方を合わせること。
 -- ----------------------------------------------------------------
 INSERT INTO design_decision_types (code, sort_order, name, definition, review_questions) VALUES
-    ('static_property', 1, '静的プロパティの調整判断',
-     'オブジェクトの寸法・座標・余白・色・タイポグラフィーなど、静的な視覚プロパティを決定する判断',
-     'この寸法・座標は何から制約を受けているのか？ 制約理由は？'),
-    ('child_composition', 2, '各下位オブジェクトの必要性と組み合わせ採用判断',
-     '設計対象に必要な下位オブジェクト（フレーム・分子・原子）を特定し、その組み合わせを採用するかを決定する判断',
-     'なぜこの組み合わせなのか？ なぜこれが必要なのか？'),
-    ('object_purpose', 3, 'オブジェクトの目的の明示',
-     'オブジェクト・状態・遷移リンクに名前を付け、その目的を明示する判断',
-     'このオブジェクトの目的は？'),
-    ('dynamic_property', 4, '動的プロパティの調整判断',
-     '条件に応じた表示・非表示、スクロール時の挙動、レスポンシブ対応など、動的な振る舞いを決定する判断',
-     'どのような条件で表示が切り替わるのか？ 枠が広がると中はどうなるのか？'),
-    ('state_transition', 5, '状態遷移の設計判断',
-     '操作によって引き起こされる遷移先・アニメーション・初期状態・戻り時の状態・渡す値など、状態遷移の全挙動を決定する判断',
-     'この操作は他のどこに影響するのか？ 戻ってきたとき、どの状態が残っているのか？'),
-    ('arrangement', 6, 'オブジェクトの配置（順序・間隔）の判断',
-     '画面内における要素の並び順と間隔を決定する判断（※Auto Layoutなどのレイアウト属性に紐づく）',
-     'どうしてこの順序なのか？ なぜこの2つは近いのか？'),
-    ('class_or_token_purpose', 7, 'クラス・デザイントークンの目的の明示',
-     'クラスやデザイントークンに名前を付け、その目的と使用意図を明示する判断',
-     'このクラスの目的は？ 使用場所は？'),
-    ('class_or_token_reuse', 8, '既存クラス・デザイントークンの使用判断',
-     '既存のクラスやデザイントークンをそのまま流用するかどうかを決定する判断',
-     '採用理由は？'),
-    ('state', 10, '状態の設計判断',
-     'オブジェクトに追加するバリアント（状態）とその発生条件を決定する判断',
-     'この状態はいつ現れるのか？'),
-    ('data_input', 11, 'データ入力の設計判断',
-     '入力フィールドの仕様・選択の制約・検証ルールを決定する判断',
+    -- 9 種（027）。出典: スプレッドシート「[重要]設計時の判断型一覧」
+    ('object_creation', 1, 'オブジェクトの作成',
+     'オブジェクトや状態遷移リンクを作る理由を決める判断',
+     'このオブジェクト（状態遷移リンク）の作成理由は？'),
+    ('object_scope', 2, 'オブジェクトの担当範囲',
+     'オブジェクトがやること・やらないことと、その範囲にした理由を決める判断',
+     'このオブジェクトの担当範囲は？ その範囲にした理由は？'),
+    ('token_class_design', 3, 'トークン・クラスの設計判断',
+     '既存のクラスやデザイントークンを、その目的のまま流用するか、新しく作るかを決める判断',
+     'このクラス（デザイントークン）の作成理由は？ 採用理由は？'),
+    ('static_property', 4, '静的プロパティの調整判断',
+     '寸法・座標・余白・色・タイポグラフィーなど、オブジェクトの静的な見た目を決める判断',
+     '寸法・座標・余白・塗・線・タイポグラフィーの調整理由は？ なぜこのデバイスを前提にしているのか？'),
+    ('dynamic_property', 5, '動的プロパティの調整判断',
+     'スクロール時の挙動やレスポンシブ対応など、オブジェクトの動的な振る舞いを決める判断',
+     'スクロール時にこの挙動を選んだ理由は？ 枠が広がると中はどうなるのか？'),
+    ('arrangement', 6, 'オブジェクトの配置(順序・間隔)の判断',
+     'オブジェクトの中にある複数のオブジェクトの並び順と間隔を決める判断',
+     '配置順序の理由は？ 間隔幅の理由は？'),
+    ('state_design', 7, '状態設計',
+     '状態を作る理由と、その状態が起きる条件を決める判断',
+     'その状態の作成理由は？ この状態はいつ現れるのか？'),
+    ('data_input', 8, 'データ入力の設計判断',
+     '入力欄の仕様・選択の制約・検証ルールを決める判断',
      '何をどう入力すればいいのか？ なぜその制限なのか？'),
-    ('target_device', 12, '想定デバイスの選択判断',
-     '設計の前提となる対象デバイスを選択・決定する判断（全体を包むフレームや画面サイズに紐づく）',
-     'なぜこのデバイスを前提にしているのか？')
+    ('state_transition', 9, '状態遷移の設計判断',
+     '操作によって起きる遷移先・アニメーション・遷移先の初期状態・戻ったときの状態・渡す値など、状態遷移の振る舞いすべてを決める判断',
+     'なぜその遷移の方法なのか？ この操作は他のどこに影響するのか？ 戻ってきたとき、どの状態が残っているのか？')
 ON CONFLICT (code) DO UPDATE SET
     sort_order       = EXCLUDED.sort_order,
     name             = EXCLUDED.name,
@@ -386,8 +381,8 @@ INSERT INTO attribute_types (code, sort_order, definition, value_shape, value_js
      ARRAY['node'], NULL, ARRAY['molecule', 'atom'], false),
     ('validation_rule', 40, '検証ルール', '未定', NULL,
      ARRAY['node'], NULL, ARRAY['molecule', 'atom'], false),
-    ('target_device', 41, '想定する対象デバイス', '未定', NULL,
-     ARRAY['node'], NULL, NULL, false)
+    ('target_device', 41, '想定する対象デバイス（ページの画面サイズ。静的プロパティの調整判断）', '未定', NULL,
+     ARRAY['node'], NULL, ARRAY['page'], false),
 ON CONFLICT (code) DO UPDATE SET
     sort_order       = EXCLUDED.sort_order,
     definition       = EXCLUDED.definition,
@@ -417,8 +412,8 @@ INSERT INTO attribute_type_decision_types (attribute_type, determine_type) VALUE
     ('letter_spacing', 'static_property'),
     ('text_align', 'static_property'),
     ('padding', 'static_property'),
-    ('composition', 'child_composition'),
-    ('purpose', 'object_purpose'),
+    ('composition', 'object_scope'),
+    ('purpose', 'object_creation'),
     ('visibility', 'dynamic_property'),
     ('scroll_behavior', 'dynamic_property'),
     ('responsive', 'dynamic_property'),
@@ -430,13 +425,12 @@ INSERT INTO attribute_type_decision_types (attribute_type, determine_type) VALUE
     ('passed_values', 'state_transition'),
     ('order', 'arrangement'),
     ('gap', 'arrangement'),
-    ('class_or_token', 'class_or_token_purpose'),
-    ('class_or_token', 'class_or_token_reuse'),
-    ('variant', 'state'),
+    ('class_or_token', 'token_class_design'),
+    ('variant', 'state_design'),
     ('input_format', 'data_input'),
     ('selection_rule', 'data_input'),
     ('validation_rule', 'data_input'),
-    ('target_device', 'target_device')
+    ('target_device', 'static_property')
 ON CONFLICT DO NOTHING;
 
 
@@ -731,9 +725,8 @@ ALTER TABLE rationale_comments
 ALTER TABLE rationale_comments
     ADD CONSTRAINT rationale_comments_determine_type_check CHECK (
         determine_type IS NULL OR determine_type IN (
-            'static_property', 'child_composition', 'object_purpose', 'dynamic_property',
-            'state_transition', 'arrangement', 'class_or_token_purpose', 'class_or_token_reuse',
-            'state', 'data_input', 'target_device',
+            'object_creation', 'object_scope', 'token_class_design', 'static_property', 'dynamic_property',
+            'arrangement', 'state_design', 'data_input', 'state_transition',
             'overlay'  -- オーバレイ設計の設計根拠（011。判断型 interaction の置き換え）
         )
     ),
@@ -987,3 +980,70 @@ CREATE INDEX IF NOT EXISTS requirement_images_project_id_idx ON requirement_imag
 -- メジャー機能の削除（020）。以前のスキーマで作った measurements 表を消す
 -- ----------------------------------------------------------------
 DROP TABLE IF EXISTS measurements;
+
+-- ----------------------------------------------------------------
+-- 状態グループ（023）。同じコンポーネントの別の状態（別ページのノード）をまとめる
+-- ----------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS component_state_groups (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    project_id  UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    name        TEXT NOT NULL DEFAULT '',
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS component_state_groups_project_id_idx ON component_state_groups(project_id);
+
+CREATE TABLE IF NOT EXISTS component_states (
+    id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    group_id       UUID NOT NULL REFERENCES component_state_groups(id) ON DELETE CASCADE,
+    layer_node_id  UUID NOT NULL REFERENCES layer_nodes(id) ON DELETE CASCADE,
+    state_name     TEXT NOT NULL,
+    is_base        BOOLEAN NOT NULL DEFAULT FALSE,
+    sort_order     INT NOT NULL DEFAULT 0,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT component_states_layer_node_id_key UNIQUE (layer_node_id),
+    CONSTRAINT component_states_state_name_check CHECK (btrim(state_name) <> '')
+);
+
+CREATE INDEX IF NOT EXISTS component_states_group_id_idx ON component_states(group_id);
+-- 基本状態はグループに 1 つだけ
+CREATE UNIQUE INDEX IF NOT EXISTS component_states_one_base_idx ON component_states(group_id) WHERE is_base;
+
+ALTER TABLE component_state_groups DISABLE ROW LEVEL SECURITY;
+ALTER TABLE component_states DISABLE ROW LEVEL SECURITY;
+
+DROP TRIGGER IF EXISTS component_state_groups_updated_at ON component_state_groups;
+CREATE TRIGGER component_state_groups_updated_at
+    BEFORE UPDATE ON component_state_groups
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+DROP TRIGGER IF EXISTS component_states_updated_at ON component_states;
+CREATE TRIGGER component_states_updated_at
+    BEFORE UPDATE ON component_states
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+-- ----------------------------------------------------------------
+-- 状態そのものに付く設計根拠（024）
+-- ----------------------------------------------------------------
+ALTER TABLE rationale_comments ADD COLUMN IF NOT EXISTS component_state_id UUID;
+
+ALTER TABLE rationale_comments
+    DROP CONSTRAINT IF EXISTS rationale_comments_component_state_id_fkey,
+    DROP CONSTRAINT IF EXISTS rationale_comments_exclusive_fk,
+    DROP CONSTRAINT IF EXISTS rationale_comments_max_one_fk,
+    DROP CONSTRAINT IF EXISTS rationale_comments_anchor_required;
+
+ALTER TABLE rationale_comments
+    ADD CONSTRAINT rationale_comments_component_state_id_fkey
+        FOREIGN KEY (component_state_id) REFERENCES component_states(id) ON DELETE CASCADE,
+    ADD CONSTRAINT rationale_comments_max_one_fk CHECK (
+        num_nonnulls(layer_node_id, attribute_id, screen_transition_id, overlay_id, component_state_id) <= 1
+    ),
+    ADD CONSTRAINT rationale_comments_anchor_required CHECK (
+        project_id IS NOT NULL
+        OR num_nonnulls(layer_node_id, attribute_id, screen_transition_id, overlay_id, component_state_id) = 1
+    );
+
+CREATE INDEX IF NOT EXISTS rationale_comments_component_state_id_idx ON rationale_comments(component_state_id);

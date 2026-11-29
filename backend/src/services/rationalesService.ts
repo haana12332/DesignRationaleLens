@@ -10,6 +10,8 @@ import {
   linkRationaleToNode,
   selectLayerNodeIdsWithRationales,
   overlayExists,
+  componentStateExists,
+  selectStateRationales,
   ensureAttribute,
   insertRationale,
   updateRationaleById,
@@ -50,6 +52,11 @@ export async function getOverlayRationales(overlayId: string) {
   return { overlay: await selectOverlayRationales(overlayId) };
 }
 
+/** 状態（状態グループの 1 要素）を見ているとき：状態に付いた設計根拠 */
+export async function getStateRationales(stateId: string) {
+  return { state: await selectStateRationales(stateId) };
+}
+
 /** プロジェクトの全設計根拠を作成日時順で返す（時系列ビュー用） */
 export async function getProjectRationales(projectId: string): Promise<RationaleResponse[]> {
   return selectProjectRationales(projectId);
@@ -73,6 +80,12 @@ export async function resolveTargetColumns(target: RationaleTargetInput | null):
       throw new RationaleTargetNotFoundError('オーバレイが見つかりません（まだ保存されていないかもしれません）');
     }
     return { ...UNLINKED_COLUMNS, overlay_id: target.overlayId };
+  }
+  if (target.kind === 'state') {
+    if (!(await componentStateExists(target.stateId))) {
+      throw new RationaleTargetNotFoundError('状態が見つかりません（状態グループから外されたかもしれません）');
+    }
+    return { ...UNLINKED_COLUMNS, component_state_id: target.stateId };
   }
   const screenTransitionId = await selectScreenTransitionIdBySource(target.sourceLayerNodeId);
   if (!screenTransitionId) {

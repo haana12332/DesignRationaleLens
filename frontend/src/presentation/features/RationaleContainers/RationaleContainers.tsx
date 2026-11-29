@@ -7,6 +7,8 @@ import type { GuiElement } from "@/domain/guiElement"
 import type { LayerNode } from "@/domain/layerTree"
 import type { Overlay } from "@/domain/overlay"
 import { OVERLAY_RECORD_CHOICE } from "@/domain/overlay"
+import type { ComponentStateGroup } from "@/domain/stateGroup"
+import { groupOfNode } from "@/domain/stateGroup"
 import type { RationaleTargetInput } from "@/infra/rationaleApi"
 import { overlayGeometry, pointOnConnector, transitionGeometry, worldRect } from "@/presentation/features/PrototypeOverlay"
 import type { Rect } from "@/presentation/features/PrototypeOverlay"
@@ -23,11 +25,12 @@ import { OverlaySummary } from "./sections/OverlaySummary"
 import { buildPropertyOptions, propertyTypesOf } from "./sections/propertyOptions"
 import { PropertyView } from "./sections/PropertyView"
 import { RationaleList } from "./sections/RationaleList"
+import { StatesSection } from "./sections/StatesSection"
 import type { PropertyOption } from "./sections/RationaleList"
 import type { RationaleTarget } from "./target"
 
 type Props = {
-    /** 表示対象（resolveRationaleTarget で決める）。null なら何も出さない */
+    /** 表示対象（resolveRationaleTargets で決める 1 つ）。null なら何も出さない */
     target: RationaleTarget | null
     elements: GuiElement[]
     layerNodes: LayerNode[]
@@ -38,7 +41,14 @@ type Props = {
     nodeKind: NodeKind | null
     /** キャンバスの倍率（メジャーの線・数字を画面上で一定の大きさにする） */
     zoom: number
+    /** プロジェクトの状態グループ。選択中のノードが入っていれば、左コンテナの「状態」欄に状態を並べる */
+    stateGroups?: readonly ComponentStateGroup[]
+    projectId?: string | null
+    /** 状態の追加・編集（研究者用）をできるか。被験者実験の回答中は出さない */
+    canManageStates?: boolean
 }
+
+const EMPTY_GROUPS: readonly ComponentStateGroup[] = []
 
 /** payload の画像の配列（形が違えば空） */
 function asImageList(value: unknown): RationaleImage[] {
@@ -74,10 +84,18 @@ export function RationaleContainers(props: Props) {
     return <LinkContainer key={target.node.id} {...props} node={target.node} transition={target.transition} />
 }
 
-function NodeContainers({ node, elements, layerNodes, layerBBoxes, attributesByNode, nodeKind, zoom }: Props & { node: LayerNode }) {
+function NodeContainers({
+    node, elements, layerNodes, layerBBoxes, attributesByNode, nodeKind, zoom, stateGroups, projectId, canManageStates = false,
+}: Props & { node: LayerNode }) {
     const query = useNodeRationales(node.id)
     const { create, update, remove } = useRationaleMutations()
     const [editingPurpose, setEditingPurpose] = useState(false)
+    // 状態グループ（同じコンポーネントの別の状態）。左コンテナの「状態」欄に並べる
+    const groups = stateGroups ?? EMPTY_GROUPS
+    const group = groupOfNode(groups, node.id)
+    // 目的がまだなければ、基本状態の目的を代わりに出す
+    const baseState = group?.states.find((s) => s.isBase && s.layerNodeId !== node.id) ?? null
+    const baseQuery = useNodeRationales(baseState?.layerNodeId ?? null)
 
     const element = elements.find((e) => e.id === node.svgId)
     if (!element) return null
@@ -88,8 +106,8 @@ function NodeContainers({ node, elements, layerNodes, layerBBoxes, attributesByN
     const leaderY = component ? component.y + Math.min(component.height / 2, 24) : null
 
     const componentItems = query.data?.component ?? []
-    const purposeRationale = componentItems.find((r) => r.determineType === "object_purpose") ?? null
-    const purposeChoice = findRecordChoice("object_purpose", "component")!
+    const purposeRationale = componentItems.find((r) => r.determineType === "object_creation") ?? null
+    const purposeChoice = findRecordChoice("object_creation", "component")!
     const attributes = attributesByNode.get(node.id)
     const valueOf = (code: string) => attributes?.find((a) => a.attributeType === code)?.value
 
@@ -133,7 +151,17 @@ function NodeContainers({ node, elements, layerNodes, layerBBoxes, attributesByN
         setEditingPurpose(false)
     }
 
-    const isPurpose = (c: RecordChoice) => c.code === "object_purpose" && c.target === "component"
+    const isPurpose = (c: RecordChoice) => c.code === "object_creation" && c.target === "component"
+
+    const ownPurpose =
+        (typeof purposeRationale?.payload.comment === "string" && purposeRationale.payload.comment) || purposeAttribute(attributes)
+    let basePurpose: { text: string; stateName: string } | null = null
+    if (!ownPurpose && baseState) {
+        const r = baseQuery.data?.component.find((x) => x.determineType === "object_creation")
+        const text =
+            (typeof r?.payload.comment === "string" && r.payload.comment) || purposeAttribute(attributesByNode.get(baseState.layerNodeId))
+        if (text) basePurpose = { text, stateName: baseState.stateName }
+    }
 
     return (
         <MeasurementScope node={node} elements={elements} layerNodes={layerNodes} layerBBoxes={layerBBoxes} zoom={zoom}>
@@ -143,16 +171,14 @@ function NodeContainers({ node, elements, layerNodes, layerBBoxes, attributesByN
                     <line className={styles.leader} x1={component.x + component.width} y1={leaderY} x2={right.x} y2={leaderY} />
                 </>
             )}
-            {/* 左: 対象コンポーネント・目的 + コンポーネントの設計根拠 */}
+            {/* 左: 対象コンポーネント・目的 + コンポーネントの設計根拠 + 状態 */}
             <Container rect={left} side="left">
                 <NodeOverview
                     nodeKind={nodeKind}
                     node={node}
                     purposeImages={asImageList(purposeRationale?.payload.images)}
-                    purpose={
-                        (typeof purposeRationale?.payload.comment === "string" && purposeRationale.payload.comment) ||
-                        purposeAttribute(attributes)
-                    }
+                    purpose={ownPurpose || null}
+                    purposeFallback={basePurpose}
                     editingPurpose={editingPurpose}
                     onStartEditPurpose={() => setEditingPurpose(true)}
                     onCancelPurpose={() => setEditingPurpose(false)}
@@ -174,6 +200,16 @@ function NodeContainers({ node, elements, layerNodes, layerBBoxes, attributesByN
                     emptyText="＋ から設計根拠を追加できます"
                     loading={query.isLoading}
                     error={query.error}
+                />
+                <StatesSection
+                    projectId={projectId ?? null}
+                    node={node}
+                    group={group}
+                    groups={groups}
+                    elements={elements}
+                    layerNodes={layerNodes}
+                    layerBBoxes={layerBBoxes}
+                    canManage={canManageStates && !!projectId}
                 />
             </Container>
 

@@ -143,6 +143,7 @@ projects
 | `unknown`（`metrics_by_region` のみ）/ NULL | 上のどれにも当たらない場所 |
 
 時系列カードのクリックは `target.logId` が `timeline-card:<設計根拠ID>`、設計根拠コンテナは `rationale-container:<見出し>` になる。
+状態グループ（同じコンポーネントの別の状態をまとめたもの）は、左の設計根拠コンテナの「状態」欄に、状態ごとの小さなキャンバスとして出る。小さなキャンバスの拡大アイコン（ポップアップ表示）は `state-canvas-expand:状態「<状態名>」（<ページ名>）` になる。設計根拠に付けた画像（構造型のコンテナ・時系列のカード）も小さなキャンバスで表示し、その拡大アイコンは `image-expand:<欄の名前>`（例: `image-expand:画像`、`image-expand:Step 3 の作業画面`）になる。状態の追加（研究者用）は被験者の回答中は表示しない。小さなキャンバスの中のドラッグ・ホイールは、キャンバスの pan / zoom としては記録しない（region は `rationale-container`）。
 
 ---
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 
 import type { Rationale, RationaleImage } from "@/domain/designDecision"
+import { ImageGallery } from "@/presentation/components/ZoomCanvas"
 import { useProjectRationales, useTimelineStepMutations } from "@/presentation/hooks/useRationales"
 
 import * as styles from "./TimelineRationaleView.css"
@@ -30,15 +31,13 @@ const NO_LINKING: TimelineLinking = {
 /** フォームの状態: 閉じている / 新規追加 / 既存ステップの編集 */
 type FormState = { kind: "closed" } | { kind: "new" } | { kind: "edit"; rationale: Rationale; index: number }
 
-/** payload.snapshots の先頭画像を返す。なければ null */
-function firstSnapshot(rationale: Rationale): RationaleImage | null {
+/** payload.snapshots の画像（作業時の画面） */
+function snapshotsOf(rationale: Rationale): RationaleImage[] {
     const snapshots = rationale.payload["snapshots"]
-    if (!Array.isArray(snapshots) || snapshots.length === 0) return null
-    const first = snapshots[0]
-    if (typeof first === "object" && first !== null && "dataUrl" in first) {
-        return first as RationaleImage
-    }
-    return null
+    if (!Array.isArray(snapshots)) return []
+    return snapshots.filter(
+        (s): s is RationaleImage => typeof s === "object" && s !== null && "dataUrl" in s && typeof s.dataUrl === "string",
+    )
 }
 
 type StepCardProps = {
@@ -49,7 +48,8 @@ type StepCardProps = {
 }
 
 function TimelineStepCard({ index, rationale, onEdit, onDelete }: StepCardProps) {
-    const snapshot = firstSnapshot(rationale)
+    const snapshots = snapshotsOf(rationale)
+    const snapshot = snapshots[0] ?? null
     const hasAction = rationale.operationContent && rationale.operationContent.trim() !== ""
 
     return (
@@ -76,11 +76,8 @@ function TimelineStepCard({ index, rationale, onEdit, onDelete }: StepCardProps)
             {/* ① 作業時の画像（snapshot があるときだけ表示） */}
             {snapshot && (
                 <div className={styles.cardImageWrapper} data-log-region="timeline-card-image">
-                    <img
-                        className={styles.cardImage}
-                        src={snapshot.dataUrl}
-                        alt={`Step ${index + 1} の作業画面`}
-                    />
+                    {/* 小さなキャンバスで見る（移動・拡大縮小、⤢ で拡大表示。複数枚は ‹ › で切り替え） */}
+                    <ImageGallery images={snapshots} label={`Step ${index + 1} の作業画面`} canvasHeight={180} thumbnails={false} />
                 </div>
             )}
 

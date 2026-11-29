@@ -21,7 +21,7 @@ const bboxes = new Map([
     ["A_checkbox", { x: 24, y: 91, width: 19, height: 19 }],
     ["A_cart_item_image", { x: 60, y: 24, width: 96, height: 128 }],
 ])
-const choice = findRecordChoice("object_purpose", "component")!
+const choice = findRecordChoice("object_creation", "component")!
 
 let container: HTMLDivElement
 let root: Root

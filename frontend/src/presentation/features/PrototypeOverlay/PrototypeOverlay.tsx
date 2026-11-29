@@ -16,6 +16,12 @@ type Props = {
     zoom: number
     /** リンク線がクリックされたとき（起点レイヤーの id を渡す） */
     onSelectTransition?: (sourceLayerNodeId: string) => void
+    /**
+     * edit … プロトタイプモード（すべてのリンク・表示枠・スクロールの印）
+     * review … 構造型で設計根拠を見ているとき。選択中のノードを起点とするリンクの矢印だけを描き、
+     *          ほかのリンクの起点には ↗ の印だけを付ける（押すとそのリンクの設計根拠が出ることを知らせる）
+     */
+    variant?: "edit" | "review"
 }
 
 /** スクロールするコンポーネントの印 */
@@ -34,14 +40,27 @@ function arrowHeadPoints(end: { x: number; y: number }, angle: number, size: num
  * - オーバレイが付いたレイヤーと、重ねる UI への緑の破線の矢印
  * - プレビュー時の表示枠（赤い破線）と、スクロール時に固定されるレイヤー（紫の破線）
  */
-export function PrototypeOverlay({ elements, layerNodes, layerBBoxes, prototype, selectedLayerNodeId, zoom, onSelectTransition }: Props) {
+export function PrototypeOverlay({
+    elements, layerNodes, layerBBoxes, prototype, selectedLayerNodeId, zoom, onSelectTransition, variant = "edit",
+}: Props) {
     const px = (n: number) => n / zoom // スクリーン上で一定の大きさにする
     const selectedNode = layerNodes.find((n) => n.id === selectedLayerNodeId)
+    const review = variant === "review"
+
+    /** review で、選んでいないリンクの起点に付ける ↗ の印 */
+    const linkMark = (key: string, from: { x: number; y: number; width: number }, sourceLayerNodeId: string | null, color: string) => (
+        <g key={key} data-link-mark={sourceLayerNodeId ?? ""} pointerEvents="none">
+            <rect x={from.x + from.width - px(16)} y={from.y - px(8)} width={px(16)} height={px(16)} rx={px(8)} fill={color} />
+            <text className={styles.tagText} x={from.x + from.width - px(8)} y={from.y + px(4)} fontSize={px(10)} textAnchor="middle">
+                ↗
+            </text>
+        </g>
+    )
 
     return (
         <g>
-            {/* 表示枠と固定レイヤー */}
-            {elements.map((element) => {
+            {/* 表示枠と固定レイヤー（プロトタイプモードだけ） */}
+            {!review && elements.map((element) => {
                 const settings = getPageSettings(prototype, element.id)
                 const viewport = resolveViewportSize(settings, element)
                 const hasFrame = settings.viewportWidth !== null || settings.viewportHeight !== null
@@ -110,6 +129,7 @@ export function PrototypeOverlay({ elements, layerNodes, layerBBoxes, prototype,
                 if (!g) return null
                 const { from, connector } = g
                 const isSelected = overlay.sourceLayerNodeId === selectedLayerNodeId
+                if (review && !isSelected) return linkMark(`ov-mark-${overlay.id}`, from, overlay.sourceLayerNodeId, OVERLAY_COLOR)
                 const sourceNode = layerNodes.find((n) => n.id === overlay.sourceLayerNodeId)
                 const dimmed = selectedNode !== undefined && sourceNode?.svgId !== selectedNode.svgId
                 return (
@@ -121,7 +141,7 @@ export function PrototypeOverlay({ elements, layerNodes, layerBBoxes, prototype,
                                     className={`${styles.connector} ${styles.connectorOverlay} ${isSelected ? styles.connectorSelected : ""}`}
                                     d={connector.path}
                                 />
-                                {onSelectTransition && overlay.sourceLayerNodeId && (
+                                {!review && onSelectTransition && overlay.sourceLayerNodeId && (
                                     <path
                                         className={styles.connectorHit}
                                         d={connector.path}
@@ -165,6 +185,7 @@ export function PrototypeOverlay({ elements, layerNodes, layerBBoxes, prototype,
                 const { from, connector: geometry } = g
 
                 const isSelected = transition.sourceLayerNodeId === selectedLayerNodeId
+                if (review && !isSelected) return linkMark(`st-mark-${transition.sourceLayerNodeId}`, from, transition.sourceLayerNodeId, "#18a0fb")
                 // 選択中のページに属さない矢印は薄くして、今見ているページの遷移を目立たせる
                 const sourceNode = layerNodes.find((n) => n.id === transition.sourceLayerNodeId)
                 const dimmed = selectedNode !== undefined && sourceNode?.svgId !== selectedNode.svgId
@@ -178,7 +199,7 @@ export function PrototypeOverlay({ elements, layerNodes, layerBBoxes, prototype,
                             <>
                                 <path className={`${connectorClass} ${isSelected ? styles.connectorSelected : ""}`} d={geometry.path} />
                                 {/* クリック判定用の太い透明な線。押すとこのリンクを選択する */}
-                                {onSelectTransition && (
+                                {!review && onSelectTransition && (
                                     <path
                                         className={styles.connectorHit}
                                         d={geometry.path}

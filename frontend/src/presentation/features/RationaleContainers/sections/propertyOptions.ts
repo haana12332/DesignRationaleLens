@@ -26,8 +26,6 @@ export function buildPropertyOptions(
     }))
 }
 
-/** 見出しをプロパティ名から作る判断型（静的・動的プロパティ）。ほかの属性の判断型は判断型の名前のまま */
-const PROPERTY_HEADING_CODES: readonly string[] = ["static_property", "dynamic_property"]
 
 /** 保存済みの属性の設計根拠が指すプロパティ（まとまりなら payload.properties、なければ付いている属性） */
 export function propertyTypesOf(rationale: Rationale): string[] {
@@ -42,7 +40,8 @@ export function propertyTypesOf(rationale: Rationale): string[] {
  * プロパティがわからないときは判断型の名前（choice.label）
  */
 export function propertyHeading(choice: RecordChoice, attributeTypes: readonly string[]): string {
-    if (!PROPERTY_HEADING_CODES.includes(choice.code) || attributeTypes.length === 0) return choice.label
+    // 見出しの作り方は判断型の定義（propertyHeading）にある
+    if (!choice.decision.propertyHeading || attributeTypes.length === 0) return choice.label
     const names = groupProperties([...attributeTypes]).map((g) => g.label ?? attributeLabel(g.key))
     return `${names.join("・")}の調整`
 }

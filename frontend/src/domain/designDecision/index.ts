@@ -18,6 +18,7 @@ export {
     decisionTypesForAttribute,
     findAttributeType,
     findDecisionType,
+    findDecisionTypeByEnglishName,
     validateAttribute,
 } from './services/invariants'
 export type { FigmaAttributeInput, LocalRect } from './services/figmaAttributes'
@@ -32,6 +33,7 @@ export {
     IMAGES_FIELD,
     withImages,
     mainComment,
+    mainTextField,
     normalizePayload,
     PROPERTIES_KEY,
     propertyChoices,

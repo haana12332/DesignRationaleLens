@@ -22,7 +22,12 @@ export function findDecisionType(code: string): DecisionTypeDefinition | null {
     return DESIGN_DECISION_TYPES.find((t) => t.code === code) ?? null
 }
 
-/** その属性に付けられる判断型（例: class_or_token → #7 と #8） */
+/** 英語名（例: objectCreationDetermineType）か、操作ログでの別名（以前の名前を含む）から判断型を引く */
+export function findDecisionTypeByEnglishName(name: string): DecisionTypeDefinition | null {
+    return DESIGN_DECISION_TYPES.find((t) => t.englishName === name || t.logAliases?.includes(name)) ?? null
+}
+
+/** その属性に付けられる判断型（例: class_or_token → トークン・クラスの設計判断） */
 export function decisionTypesForAttribute(attributeType: string): DecisionTypeDefinition[] {
     return DESIGN_DECISION_TYPES.filter((t) => t.attributeTypes.some((a) => a.code === attributeType))
 }

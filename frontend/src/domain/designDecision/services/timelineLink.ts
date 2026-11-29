@@ -3,7 +3,7 @@ import type { LayerNode, LayerType } from '@/domain/layerTree'
 import type { RecordSpec } from '../entities/DesignDecisionType'
 import type { RationalePayload } from '../entities/Rationale'
 import type { RecordChoice } from './recording'
-import { findRecordChoice, recordableChoices, TITLE_KEY } from './recording'
+import { findRecordChoice, mainTextField, recordableChoices, TITLE_KEY } from './recording'
 
 /*
  * 時系列型の設計根拠（プロジェクト直下の行）を、キャンバスの要素に紐づけて構造型にも出すための決まり。
@@ -44,7 +44,7 @@ export function specForCode(code: string, target?: RecordChoice['target']): Reco
 
 /** 記録の決まりの中で、コメントを入れる key（先頭の文章項目。なければ先頭のリスト項目） */
 export function commentKeyOf(spec: RecordSpec | null): { key: string; list: boolean } {
-    const text = spec?.fields.find((f) => f.kind === 'text')
+    const text = spec ? mainTextField(spec) : null
     if (text) return { key: text.key, list: false }
     const list = spec?.fields.find((f) => f.kind === 'list')
     if (list) return { key: list.key, list: true }

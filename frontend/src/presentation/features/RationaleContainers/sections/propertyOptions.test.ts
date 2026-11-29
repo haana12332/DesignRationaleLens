@@ -29,7 +29,7 @@ describe("propertyHeading", () => {
     it("プロパティがわからない・ほかの判断型は判断型の名前のまま", () => {
         const s = choice("static_property")
         expect(propertyHeading(s, [])).toBe(s.label)
-        const token = choice("class_or_token_purpose")
+        const token = choice("token_class_design")
         expect(propertyHeading(token, ["class_or_token"])).toBe(token.label)
     })
 })

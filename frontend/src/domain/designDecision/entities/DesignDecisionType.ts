@@ -3,9 +3,10 @@ import type { AttributeTypeDefinition } from './AttributeType'
 
 /**
  * 設計根拠を何に付けるか（表示先: コンポーネント → 左 / 属性 → 右 / リンク → リンク線のコンテナ /
- * オーバレイ → オーバレイのコンテナ。オーバレイ設計は判断型ではなく独立した設計種別で、domain/overlay に決まりがある）
+ * オーバレイ → オーバレイのコンテナ。オーバレイ設計は判断型ではなく独立した設計種別で、domain/overlay に決まりがある /
+ * 状態 → 状態グループの 1 つの状態（左コンテナの「状態」欄。domain/stateGroup）
  */
-export type RecordTarget = 'component' | 'attribute' | 'link' | 'overlay'
+export type RecordTarget = 'component' | 'attribute' | 'link' | 'overlay' | 'state'
 
 /** 記録できる場所。層ノードは層、状態遷移リンクは 'link' */
 export type RecordPlace = LayerType | 'link'
@@ -17,7 +18,16 @@ export type RecordPlace = LayerType | 'link'
  * - images … 画像（複数枚）
  * - list   … 文字列のリスト（TODO リストなど）
  */
-export type RecordField = { key: string; label: string; kind: 'text' | 'image' | 'images' | 'list' }
+export type RecordField = {
+    key: string
+    label: string
+    kind: 'text' | 'image' | 'images' | 'list'
+    /**
+     * メインのコメント（一覧の本文・DB の content・操作ログのコメントの入れ先）。
+     * 印がなければ先頭の text 項目。メインの文章が先頭でないときに付ける
+     */
+    main?: boolean
+}
 
 /** 判断型を、ある対象（コンポーネント・属性・リンク）に記録するときの決まり */
 export type RecordSpec = {
@@ -25,8 +35,10 @@ export type RecordSpec = {
     places: readonly RecordPlace[]
     /** 表示名（同じ判断型でも対象で呼び方が変わるとき。例: クラス目的 / トークン目的） */
     label?: string
-    /** 記録する項目。先頭の text 項目がメインのコメントになる */
+    /** 記録する項目（この順に並ぶ）。main の印がある text 項目、なければ先頭の text 項目がメインのコメントになる */
     fields: readonly RecordField[]
+    /** 画像（複数枚）の項目を自動で足すか（既定は足す）。false なら fields だけを記録する */
+    images?: boolean
 }
 
 /**
@@ -41,6 +53,12 @@ export type DecisionTypeDefinition<Code extends string = string> = {
     order: number
     /** 用語 */
     name: string
+    /** 英語名（docs/domain.md の表。操作ログ（edit recod）にもこの名前で書き出される。例: objectPurposeDetermineType） */
+    englishName: string
+    /** 操作ログで使われることがある別名（版による綴りの違いなど） */
+    logAliases?: readonly string[]
+    /** 属性の設計根拠の見出しを、判断型の名前ではなくプロパティ名から作るか（例:「サイズの調整」） */
+    propertyHeading?: boolean
     /** 定義・対象内容 */
     definition: string
     /** レビュー者が抱く疑問（代表例） */

@@ -5,6 +5,7 @@ import {
     findRecordChoice,
     hasContent,
     mainComment,
+    mainTextField,
     normalizePayload,
     titleOf,
     propertyChoices,
@@ -15,76 +16,78 @@ import {
 const codes = (view: Parameters<typeof recordableChoices>[0], place: Parameters<typeof recordableChoices>[1]) =>
     recordableChoices(view, place).map((c) => `${c.code}@${c.target}`)
 
-describe('recordableChoices（層 × 判断型の表）', () => {
-    it('ページはオブジェクトの目的・下位オブジェクト・想定デバイスだけ', () => {
-        expect(codes('component', 'page')).toEqual([
-            'child_composition@component', 'object_purpose@component', 'target_device@component',
-        ])
-        expect(codes('attribute', 'page')).toEqual([])
+describe('recordableChoices（層 × 判断型の表。スプレッドシートの「集計表」）', () => {
+    it('ページはオブジェクトの作成・担当範囲（左）と、静的プロパティ（右。画面サイズ・想定デバイス）', () => {
+        expect(codes('component', 'page')).toEqual(['object_creation@component', 'object_scope@component'])
+        expect(codes('attribute', 'page')).toEqual(['static_property@attribute'])
     })
 
-    it('原子には下位オブジェクト・配置・データ入力がない', () => {
-        const atom = codes('component', 'atom')
-        expect(atom).toEqual([
-            'object_purpose@component', 'class_or_token_purpose@component', 'class_or_token_reuse@component', 'state@component',
+    it('テンプレートには担当範囲がない（作成・クラス・配置）', () => {
+        expect(codes('component', 'template')).toEqual([
+            'object_creation@component', 'token_class_design@component', 'arrangement@component',
         ])
     })
 
-    it('データ入力は分子だけ、状態は有機体以下', () => {
+    it('原子には担当範囲・配置・データ入力がない', () => {
+        expect(codes('component', 'atom')).toEqual([
+            'object_creation@component', 'token_class_design@component', 'state_design@component',
+        ])
+    })
+
+    it('データ入力は分子だけ、状態設計は有機体以下', () => {
         expect(codes('component', 'molecule')).toContain('data_input@component')
         expect(codes('component', 'organism')).not.toContain('data_input@component')
-        expect(codes('component', 'template')).not.toContain('state@component')
+        expect(codes('component', 'template')).not.toContain('state_design@component')
     })
 
-    it('属性（右）はテンプレート以下でトークン目的・静的・動的プロパティ', () => {
+    it('属性（右）はテンプレート以下で、デザイントークン・静的・動的プロパティ', () => {
         expect(codes('attribute', 'template')).toEqual([
-            'static_property@attribute', 'dynamic_property@attribute', 'class_or_token_purpose@attribute', 'class_or_token_reuse@attribute',
+            'token_class_design@attribute', 'static_property@attribute', 'dynamic_property@attribute',
         ])
     })
 
-    it('リンクで選べるのはリンクの目的と状態遷移だけ（オーバレイは独立した設計種別）', () => {
-        expect(codes('link', 'link')).toEqual(['object_purpose@link', 'state_transition@link'])
+    it('リンクで選べるのはリンクの作成と状態遷移だけ（オーバレイは独立した設計種別）', () => {
+        expect(codes('link', 'link')).toEqual(['object_creation@link', 'state_transition@link'])
     })
 
-    it('既存クラス・トークン使用は、#7 と同じくコンポーネントと属性に採用理由を記録できる', () => {
-        for (const view of ['component', 'attribute'] as const) {
-            expect(codes(view, 'organism').some((c) => c.startsWith('class_or_token_reuse'))).toBe(true)
-        }
-        expect(findRecordChoice('class_or_token_reuse', 'component')?.spec.fields[0]).toEqual({ key: 'comment', label: '採用理由', kind: 'text' })
-        expect(codes('component', 'page').some((c) => c.startsWith('class_or_token_reuse'))).toBe(false)
-    })
-
-    it('同じ判断型でも付け先で呼び方が変わる', () => {
-        expect(findRecordChoice('class_or_token_purpose', 'component')?.label).toBe('クラスの目的')
-        expect(findRecordChoice('class_or_token_purpose', 'attribute')?.label).toBe('トークンの目的')
+    it('トークン・クラスの設計判断は、クラスを左・デザイントークンを右に記録する', () => {
+        expect(codes('component', 'organism')).toContain('token_class_design@component')
+        expect(codes('attribute', 'organism')).toContain('token_class_design@attribute')
+        expect(codes('component', 'page').some((c) => c.startsWith('token_class_design'))).toBe(false)
+        const choice = findRecordChoice('token_class_design', 'component')!
+        // 一覧の本文・操作ログのコメントは採用理由に入る
+        expect(mainTextField(choice.spec)?.key).toBe('comment')
+        expect(mainComment(choice.spec, { definition: 'ボタンの基本形', comment: '既存のボタンを流用した' })).toBe('既存のボタンを流用した')
     })
 })
 
 describe('payload', () => {
-    const device = findRecordChoice('target_device', 'component')!.spec
-    const children = findRecordChoice('child_composition', 'component')!.spec
+    const tokenClass = findRecordChoice('token_class_design', 'component')!.spec
+    const scope = findRecordChoice('object_scope', 'component')!.spec
 
     it('項目の種類に合わせた空の値', () => {
-        expect(emptyPayload(device)).toEqual({ comment: '', heatmap: null, definition: '', images: [] })
-        expect(emptyPayload(children)).toEqual({ todo: [], notTodo: [], images: [] })
+        expect(emptyPayload(tokenClass)).toEqual({ images: [], definition: '', comment: '' })
+        expect(emptyPayload(scope)).toEqual({ todo: [], notTodo: [], comment: '', images: [] })
     })
 
     it('空かどうか・メインのコメント・掃除', () => {
-        expect(hasContent(children, { todo: ['  '], notTodo: [] })).toBe(false)
-        expect(hasContent(children, { todo: ['検索'], notTodo: [] })).toBe(true)
-        expect(hasContent(device, { comment: '', heatmap: { dataUrl: 'data:image/jpeg;base64,xx' }, definition: '' })).toBe(true)
-        expect(mainComment(device, { comment: 'スマホ前提', heatmap: null, definition: '' })).toBe('スマホ前提')
-        expect(normalizePayload(children, { todo: [' 検索 ', ''], notTodo: [] })).toEqual({ todo: ['検索'], notTodo: [], images: [] })
+        expect(hasContent(scope, { todo: ['  '], notTodo: [], comment: '' })).toBe(false)
+        expect(hasContent(scope, { todo: ['検索'], notTodo: [], comment: '' })).toBe(true)
+        expect(hasContent(tokenClass, { images: [{ dataUrl: 'data:image/jpeg;base64,xx' }], definition: '', comment: '' })).toBe(true)
+        expect(mainComment(scope, { todo: ['検索'], notTodo: [], comment: '要件の範囲だけ' })).toBe('要件の範囲だけ')
+        expect(normalizePayload(scope, { todo: [' 検索 ', ''], notTodo: [], comment: ' 理由 ' })).toEqual({
+            todo: ['検索'], notTodo: [], comment: '理由', images: [],
+        })
     })
 
     it('タイトルは利用者が付けたものを使い、なければ判断型の名前。保存前の掃除でも残す', () => {
-        expect(titleOf({ comment: '' }, 'クラスの目的')).toBe('クラスの目的')
-        expect(titleOf({ title: '  ボタンの共通クラス ' }, 'クラスの目的')).toBe('ボタンの共通クラス')
-        expect(normalizePayload(device, { comment: 'a', heatmap: null, definition: '', title: ' 想定はスマホ ', properties: ['x'] })).toEqual({
-            comment: 'a', heatmap: null, definition: '', images: [], title: '想定はスマホ', properties: ['x'],
+        expect(titleOf({ comment: '' }, 'クラスの設計判断')).toBe('クラスの設計判断')
+        expect(titleOf({ title: '  ボタンの共通クラス ' }, 'クラスの設計判断')).toBe('ボタンの共通クラス')
+        expect(normalizePayload(tokenClass, { comment: 'a', definition: '', title: ' 共通ボタン ', properties: ['x'] })).toEqual({
+            images: [], definition: '', comment: 'a', title: '共通ボタン', properties: ['x'],
         })
         // 空のタイトルは持たない
-        expect(normalizePayload(device, { comment: 'a', heatmap: null, definition: '', title: '  ' })).not.toHaveProperty('title')
+        expect(normalizePayload(tokenClass, { comment: 'a', definition: '', title: '  ' })).not.toHaveProperty('title')
     })
 })
 
@@ -101,7 +104,7 @@ describe('画像（複数枚）の項目', () => {
 })
 
 describe('すべての判断型に画像を付けられる', () => {
-    it('どの場所の判断型でも、最後に画像（複数枚）がある', () => {
+    it('どの場所の判断型でも画像（複数枚）が 1 つある。並び順を決めていない判断型では最後', () => {
         const places = ['page', 'template', 'organism', 'molecule', 'atom'] as const
         const choices = [
             ...places.flatMap((p) => [...recordableChoices('component', p), ...recordableChoices('attribute', p)]),
@@ -110,12 +113,14 @@ describe('すべての判断型に画像を付けられる', () => {
         expect(choices.length).toBeGreaterThan(0)
         for (const c of choices) {
             expect(c.spec.fields.filter((f) => f.kind === 'images').map((f) => f.key)).toEqual(['images'])
-            expect(c.spec.fields.at(-1)?.key).toBe('images')
+            // クラス・トークンの採用判断は、画像を先頭に置く（画像・定義・採用理由の順）
+            const imagesFirst = c.code === 'token_class_design'
+            expect(imagesFirst ? c.spec.fields[0]?.key : c.spec.fields.at(-1)?.key).toBe('images')
         }
     })
 
     it('画像だけでも保存でき、空の画像は空のまま', () => {
-        const spec = findRecordChoice('object_purpose', 'component')!.spec
+        const spec = findRecordChoice('object_creation', 'component')!.spec
         expect(hasContent(spec, { comment: '', images: [{ dataUrl: 'data:image/jpeg;base64,AA' }] })).toBe(true)
         expect(normalizePayload(spec, { comment: 'a' }).images).toEqual([])
     })
@@ -130,12 +135,12 @@ describe('propertyChoices', () => {
         expect(propertyChoices('static_property', 'page', 'frame').map((a) => a.code)).not.toContain('padding')
     })
 
-    it('テンプレート〜原子で、値がなくてもトークンの目的・静的・動的プロパティを選べる', () => {
+    it('テンプレート〜原子で、値がなくてもデザイントークン・静的・動的プロパティを選べる', () => {
         const values: Record<string, unknown> = { x: 0, y: 10, fill: [] }
         const valueOf = (c: string) => values[c]
         for (const layer of ['template', 'organism', 'molecule', 'atom'] as const) {
             // 手で決める属性は値が空でも選べる
-            expect(selectablePropertyChoices('class_or_token_purpose', layer, 'frame', valueOf).map((a) => a.code)).toEqual(['class_or_token'])
+            expect(selectablePropertyChoices('token_class_design', layer, 'frame', valueOf).map((a) => a.code)).toEqual(['class_or_token'])
             expect(selectablePropertyChoices('dynamic_property', layer, 'frame', valueOf).map((a) => a.code)).toEqual(
                 expect.arrayContaining(['visibility', 'scroll_behavior', 'responsive']),
             )
@@ -147,7 +152,7 @@ describe('propertyChoices', () => {
         }
     })
 
-    it('トークンの目的は class_or_token', () => {
-        expect(propertyChoices('class_or_token_purpose', 'molecule', 'frame').map((a) => a.code)).toEqual(['class_or_token'])
+    it('トークン・クラスの設計判断のプロパティは class_or_token', () => {
+        expect(propertyChoices('token_class_design', 'molecule', 'frame').map((a) => a.code)).toEqual(['class_or_token'])
     })
 })

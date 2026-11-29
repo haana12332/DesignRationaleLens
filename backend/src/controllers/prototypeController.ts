@@ -9,6 +9,8 @@ import {
 } from '../services/prototypeService';
 import {
   OVERLAY_APPEARANCES,
+  OVERLAY_POSITION_TYPES,
+  OverlayPositionType,
   OVERLAY_TRIGGER_TYPES,
   OverlayDismiss,
   SCREEN_TRANSITION_ACTIONS,
@@ -25,6 +27,16 @@ function isSizeOrNull(value: unknown): boolean {
 }
 
 /** 消失の条件：種類が正しく、重複がなく、時間経過なら ms が正の数 */
+/** 表示場所。省略は可（既定の場所になる）。手動は有限の数の x・y が要る */
+export function isValidOverlayPosition(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as { type?: unknown; x?: unknown; y?: unknown };
+  if (!OVERLAY_POSITION_TYPES.includes(v.type as OverlayPositionType)) return false;
+  if (v.type !== 'manual') return true;
+  return typeof v.x === 'number' && Number.isFinite(v.x) && typeof v.y === 'number' && Number.isFinite(v.y);
+}
+
 export function isValidDismiss(value: unknown): value is OverlayDismiss[] {
   if (!Array.isArray(value)) return false;
   const seen = new Set<string>();
@@ -168,11 +180,12 @@ export async function putOverlayHandler(req: Request, res: Response): Promise<vo
     !OVERLAY_TRIGGER_TYPES.includes(body.trigger.type) ||
     typeof body.trigger.detail !== 'string' ||
     !OVERLAY_APPEARANCES.includes(body.appearance) ||
+    !isValidOverlayPosition(body.position) ||
     !isValidDismiss(body.dismiss) ||
     (body.closeLayerNodeId !== null && typeof body.closeLayerNodeId !== 'string')
   ) {
     res.status(400).json({
-      error: 'projectId, screenArtifactId, overlayArtifactId, name, trigger, appearance, dismiss, closeLayerNodeId が不正です',
+      error: 'projectId, screenArtifactId, overlayArtifactId, name, trigger, appearance, position, dismiss, closeLayerNodeId が不正です',
     });
     return;
   }

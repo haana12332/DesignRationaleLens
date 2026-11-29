@@ -209,3 +209,45 @@ export const secondsRow = style({
     fontSize: 11,
     color: vars.color.textMuted,
 })
+
+// ---- オーバレイの表示場所 ----
+
+export const positionGroup = style({
+    display: "flex",
+    alignItems: "flex-start",
+    gap: 8,
+})
+
+export const positionBody = style({
+    flex: 1,
+    minWidth: 0,
+    display: "flex",
+    flexDirection: "column",
+    gap: 6,
+})
+
+/** 3 × 3 の格子（中段は中央だけ） */
+export const positionGrid = style({
+    display: "grid",
+    gridTemplateColumns: "repeat(3, 1fr)",
+    gap: 3,
+})
+
+export const positionCell = style({
+    height: 24,
+    padding: 0,
+    borderRadius: 4,
+    border: `1px solid ${vars.color.border}`,
+    background: vars.color.canvasBg,
+    color: vars.color.textMuted,
+    fontSize: 10,
+    cursor: "pointer",
+    ":hover": { borderColor: vars.color.accent, color: vars.color.text },
+})
+
+export const positionCellActive = style({
+    borderColor: vars.color.accent,
+    background: vars.color.accent,
+    color: "#fff",
+    ":hover": { color: "#fff" },
+})

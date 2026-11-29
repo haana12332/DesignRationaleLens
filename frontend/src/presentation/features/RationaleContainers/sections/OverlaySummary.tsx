@@ -6,6 +6,7 @@ import {
     APPEARANCE_LABEL,
     CONTEXT_PRESERVED_LABEL,
     DISMISS_LABEL,
+    POSITION_LABEL,
     dismissTimeoutMs,
     hasDismiss,
     TRIGGER_LABEL,
@@ -41,6 +42,14 @@ export function OverlaySummary({ node, overlay, elements, layerNodes }: Props) {
             <dt>出現</dt>
             <dd className={styles.boxes}>
                 <PropertyBox>{APPEARANCE_LABEL[overlay.appearance]}</PropertyBox>
+            </dd>
+            <dt>表示場所</dt>
+            <dd className={styles.boxes}>
+                <PropertyBox>
+                    {overlay.position.type === "manual"
+                        ? `${POSITION_LABEL.manual}（X ${overlay.position.x} / Y ${overlay.position.y} px）`
+                        : POSITION_LABEL[overlay.position.type]}
+                </PropertyBox>
             </dd>
             <dt>コンテキスト</dt>
             <dd className={styles.boxes}>

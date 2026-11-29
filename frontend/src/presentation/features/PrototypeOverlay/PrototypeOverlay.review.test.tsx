@@ -44,7 +44,7 @@ const prototype: PrototypeState = {
         {
             id: "o1", name: "O_toast", screenArtifactId: "home", overlayArtifactId: "toast", sourceLayerNodeId: "save-button",
             trigger: { type: "user_action", detail: "" }, appearance: "popup", contextPreserved: true,
-            dismiss: [{ type: "outside_click" }], closeLayerNodeId: null,
+            dismiss: [{ type: "outside_click" }], position: { type: "center" }, closeLayerNodeId: null,
         },
     ],
 }

@@ -1,4 +1,5 @@
 import type { Overlay } from "@/domain/overlay"
+import { normalizePosition } from "@/domain/overlay"
 import type { PageSettings, PrototypeState, ScreenTransition } from "@/domain/prototype"
 import { EMPTY_PROTOTYPE } from "@/domain/prototype"
 import { apiClient } from "./apiClient"
@@ -25,7 +26,10 @@ function normalizeState(raw: unknown): PrototypeState {
             }))
             : [],
         screenTransitions: Array.isArray(data.screenTransitions) ? (data.screenTransitions as ScreenTransition[]) : [],
-        overlays: Array.isArray(data.overlays) ? (data.overlays as Overlay[]) : [],
+        // 表示場所（position）は 028 より前のサーバー・控えにはないので、出現の種類に合わせた既定の場所で補う
+        overlays: Array.isArray(data.overlays)
+            ? (data.overlays as Overlay[]).map((o) => ({ ...o, position: normalizePosition(o.position, o.appearance) }))
+            : [],
     }
 }
 
@@ -109,6 +113,7 @@ export async function saveOverlay(projectId: string, overlay: Overlay): Promise<
         trigger: overlay.trigger,
         appearance: overlay.appearance,
         dismiss: overlay.dismiss,
+        position: overlay.position,
         closeLayerNodeId: overlay.closeLayerNodeId,
     })
 }

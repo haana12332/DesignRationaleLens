@@ -17,6 +17,16 @@ export const TRANSITION_ANIMATIONS: readonly TransitionAnimation[] = ['instant',
 export const OVERLAY_TRIGGER_TYPES: readonly OverlayTriggerType[] = ['user_action', 'system_event'];
 export const OVERLAY_APPEARANCES: readonly OverlayAppearance[] = ['fade_in', 'slide_in', 'popup'];
 
+/** 表示場所（Figma のオーバレイの位置と同じ選択肢＋手動）。手動は表示枠の左上からの位置（px） */
+export type OverlayPositionType =
+  | 'center' | 'top_left' | 'top_center' | 'top_right' | 'bottom_left' | 'bottom_center' | 'bottom_right' | 'manual';
+export type OverlayPosition =
+  | { type: Exclude<OverlayPositionType, 'manual'> }
+  | { type: 'manual'; x: number; y: number };
+export const OVERLAY_POSITION_TYPES: readonly OverlayPositionType[] = [
+  'center', 'top_left', 'top_center', 'top_right', 'bottom_left', 'bottom_center', 'bottom_right', 'manual',
+];
+
 /** それだけでスクロールするコンポーネント（カルーセルなど） */
 export interface ScrollLayerData {
   layerNodeId: string;
@@ -62,6 +72,7 @@ export interface OverlayData {
   appearance: OverlayAppearance;
   contextPreserved: true;
   dismiss: OverlayDismiss[];
+  position: OverlayPosition;
   closeLayerNodeId: string | null;
 }
 
@@ -99,6 +110,8 @@ export interface UpsertOverlayRequest {
   trigger: { type: OverlayTriggerType; detail: string };
   appearance: OverlayAppearance;
   dismiss: OverlayDismiss[];
+  /** 省略したら、出現の種類に合わせた既定の場所（スライドインは下中央、ほかは中央） */
+  position?: OverlayPosition;
   closeLayerNodeId: string | null;
 }
 
@@ -145,14 +158,27 @@ function toOverlay(row: any): OverlayData {
     appearance: row.appearance,
     contextPreserved: true,
     dismiss: Array.isArray(row.dismiss) ? row.dismiss : [],
+    position:
+      row.position_type === 'manual'
+        ? { type: 'manual', x: Number(row.position_x ?? 0), y: Number(row.position_y ?? 0) }
+        : { type: row.position_type ?? (row.appearance === 'slide_in' ? 'bottom_center' : 'center') },
     closeLayerNodeId: row.close_layer_node_id ?? null,
   };
+}
+
+/** 保存する表示場所。省略したら出現の種類に合わせた既定の場所 */
+function positionColumns(position: OverlayPosition | undefined, appearance: OverlayAppearance) {
+  const p = position ?? { type: appearance === 'slide_in' ? 'bottom_center' : 'center' };
+  return p.type === 'manual'
+    ? { position_type: 'manual', position_x: p.x, position_y: p.y }
+    : { position_type: p.type, position_x: 0, position_y: 0 };
 }
 
 const SCREEN_TRANSITION_COLUMNS =
   'id, source_layer_node_id, trigger, action, destination_artifact_id, destination_layer_node_id, animation';
 const OVERLAY_COLUMNS =
-  'id, name, screen_artifact_id, overlay_artifact_id, source_layer_node_id, trigger_type, trigger_detail, appearance, dismiss, close_layer_node_id';
+  'id, name, screen_artifact_id, overlay_artifact_id, source_layer_node_id, trigger_type, trigger_detail, appearance, dismiss, ' +
+  'position_type, position_x, position_y, close_layer_node_id';
 
 // ----------------------------------------------------------------
 // クエリ
@@ -271,6 +297,7 @@ function overlayRow(sourceLayerNodeId: string, input: UpsertOverlayRequest) {
     appearance: input.appearance,
     context_preserved: true,
     dismiss: input.dismiss,
+    ...positionColumns(input.position, input.appearance),
     close_layer_node_id: input.closeLayerNodeId,
   };
 }

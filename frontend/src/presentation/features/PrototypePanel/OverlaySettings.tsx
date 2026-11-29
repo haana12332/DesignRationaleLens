@@ -2,13 +2,15 @@ import { useState } from "react"
 
 import type { GuiElement } from "@/domain/guiElement"
 import type { LayerNode } from "@/domain/layerTree"
-import type { Overlay, OverlayAppearance, OverlayDismissType, OverlayTriggerType } from "@/domain/overlay"
+import type { Overlay, OverlayAppearance, OverlayDismissType, OverlayPresetPosition, OverlayTriggerType } from "@/domain/overlay"
 import {
     APPEARANCE_LABEL,
     CONTEXT_PRESERVED_LABEL,
     DISMISS_LABEL,
     dismissTimeoutMs,
     hasDismiss,
+    POSITION_LABEL,
+    positionToManual,
     toggleDismiss,
     TRIGGER_LABEL,
     validateOverlay,
@@ -25,8 +27,17 @@ type Props = {
     elements: readonly GuiElement[]
     layerNodes: readonly LayerNode[]
     pageLabels: Map<string, string>
+    /** 重ねる先の画面の表示枠の大きさ（手動に切り替えたとき、見えていた位置を X・Y にするのに使う） */
+    viewport: { width: number; height: number }
     onChange: (overlay: Overlay) => void
 }
+
+/** 表示場所の格子（3 × 3。中段は中央だけ） */
+const POSITION_GRID: (OverlayPresetPosition | null)[] = [
+    'top_left', 'top_center', 'top_right',
+    null, 'center', null,
+    'bottom_left', 'bottom_center', 'bottom_right',
+]
 
 const TRIGGER_PLACEHOLDER: Record<OverlayTriggerType, string> = {
     user_action: "例: ハンバーガーボタンを押す",
@@ -35,9 +46,9 @@ const TRIGGER_PLACEHOLDER: Record<OverlayTriggerType, string> = {
 
 /**
  * オーバレイの設定（プロトタイプパネルの中）。
- * 重ねる UI と、4 つの属性（トリガー・出現・コンテキストの保持・消失）を決める。
+ * 重ねる UI と、4 つの属性（トリガー・出現・コンテキストの保持・消失）、表示場所を決める。
  */
-export function OverlaySettings({ overlay, node, elements, layerNodes, pageLabels, onChange }: Props) {
+export function OverlaySettings({ overlay, node, elements, layerNodes, pageLabels, viewport, onChange }: Props) {
     const update = (patch: Partial<Overlay>) => onChange({ ...overlay, ...patch })
     const uiChoices = elements.filter((e) => e.id !== node.svgId)
     const timeoutMs = dismissTimeoutMs(overlay)
@@ -104,6 +115,64 @@ export function OverlaySettings({ overlay, node, elements, layerNodes, pageLabel
                 </select>
             </div>
 
+            {/* 表示場所（Figma のオーバレイの位置と同じ選択肢＋手動） */}
+            <div className={styles.positionGroup} role="group" aria-label="表示場所">
+                <span className={styles.fieldLabel}>表示場所</span>
+                <div className={styles.positionBody}>
+                    <div className={styles.positionGrid}>
+                        {POSITION_GRID.map((type, i) =>
+                            type ? (
+                                <button
+                                    key={type}
+                                    type="button"
+                                    className={`${styles.positionCell} ${overlay.position.type === type ? styles.positionCellActive : ""}`}
+                                    aria-pressed={overlay.position.type === type}
+                                    title={POSITION_LABEL[type]}
+                                    onClick={() => update({ position: { type } })}
+                                    data-position={type}
+                                >
+                                    {POSITION_LABEL[type]}
+                                </button>
+                            ) : (
+                                <span key={`empty-${i}`} />
+                            ),
+                        )}
+                    </div>
+                    <label className={styles.checkboxRow}>
+                        <input
+                            type="checkbox"
+                            checked={overlay.position.type === "manual"}
+                            onChange={(e) => {
+                                if (!e.target.checked) {
+                                    update({ position: { type: "center" } })
+                                    return
+                                }
+                                // 手動に切り替えても、いま見えている位置から始める
+                                const ui = elements.find((el) => el.id === overlay.overlayArtifactId)
+                                update({ position: positionToManual(overlay.position, viewport, ui ?? { width: 0, height: 0 }) })
+                            }}
+                        />
+                        {POSITION_LABEL.manual}（表示枠の左上から）
+                    </label>
+                    {overlay.position.type === "manual" && (
+                        <div className={styles.sizeRow}>
+                            <PxInput
+                                key={`x-${overlay.id}-${overlay.position.x}`}
+                                label="X"
+                                value={overlay.position.x}
+                                onCommit={(x) => overlay.position.type === "manual" && update({ position: { ...overlay.position, x } })}
+                            />
+                            <PxInput
+                                key={`y-${overlay.id}-${overlay.position.y}`}
+                                label="Y"
+                                value={overlay.position.y}
+                                onCommit={(y) => overlay.position.type === "manual" && update({ position: { ...overlay.position, y } })}
+                            />
+                        </div>
+                    )}
+                </div>
+            </div>
+
             {/* 3. コンテキストの保持（オーバレイの定義なので固定） */}
             <div className={styles.row}>
                 <span className={styles.fieldLabel}>コンテキスト</span>
@@ -168,6 +237,35 @@ function DetailInput({ value, placeholder, onCommit }: { value: string; placehol
             onBlur={() => { if (draft.trim() !== value) onCommit(draft.trim()) }}
             onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur() }}
         />
+    )
+}
+
+/** 手動の表示場所の X・Y（px、整数）。正しくない値は元に戻す。マイナス（表示枠の外）も入れられる */
+function PxInput({ label, value, onCommit }: { label: string; value: number; onCommit: (v: number) => void }) {
+    const [draft, setDraft] = useState(String(value))
+    function commit() {
+        const n = Number(draft)
+        if (draft.trim() === "" || !Number.isFinite(n)) {
+            setDraft(String(value))
+            return
+        }
+        const next = Math.round(n)
+        if (next !== value) onCommit(next)
+    }
+    return (
+        <label className={styles.secondsRow}>
+            {label}
+            <input
+                className={styles.numberInput}
+                inputMode="numeric"
+                value={draft}
+                aria-label={`表示場所の ${label}（px）`}
+                onChange={(e) => setDraft(e.target.value)}
+                onBlur={commit}
+                onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur() }}
+            />
+            px
+        </label>
     )
 }
 

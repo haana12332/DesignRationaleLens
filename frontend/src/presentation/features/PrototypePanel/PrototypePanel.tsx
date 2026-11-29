@@ -8,8 +8,8 @@ import type {
     LayerPinMode, PageSettings, ScreenTransition, ScreenTransitionAction, ScrollDirection, TransitionAnimation, TransitionKind,
 } from "@/domain/prototype"
 import {
-    ACTION_LABEL, ANIMATION_LABEL, LAYER_PIN_MODE_LABEL, layerPinMode, layerScrollDirection, SCROLL_DIRECTION_LABEL,
-    stickyKeepAfterStuck, TRANSITION_KIND_LABEL, VIEWPORT_PRESETS,
+    ACTION_LABEL, ANIMATION_LABEL, LAYER_PIN_MODE_LABEL, layerPinMode, layerScrollDirection, resolveViewportSize,
+    SCROLL_DIRECTION_LABEL, stickyKeepAfterStuck, TRANSITION_KIND_LABEL, VIEWPORT_PRESETS,
 } from "@/domain/prototype"
 import { buildPageLabels, pageLayerOptions } from "./options"
 import { OverlaySettings } from "./OverlaySettings"
@@ -100,6 +100,8 @@ export function PrototypePanel({
     const page = elements.find((e) => e.id === node.svgId)
     if (!page) return null
     const pageLabels = buildPageLabels(elements)
+    // オーバレイを重ねる画面（この画面）の表示枠。プレビューと同じく、決めていなければページの大きさ
+    const overlayViewport = pageSettings ? resolveViewportSize(pageSettings, page) : { width: page.width, height: page.height }
     const isPage = node.layer === "page"
     const pinMode = layerPinMode(pageSettings, node.id)
     const stickyKeep = stickyKeepAfterStuck(pageSettings, node.id)
@@ -143,6 +145,7 @@ export function PrototypePanel({
             sourceLayerNodeId: node.id,
             trigger: { type: "user_action", detail: "" },
             appearance: "fade_in",
+            position: { type: "center" },
             contextPreserved: true,
             dismiss: [{ type: "outside_click" }],
             closeLayerNodeId: null,
@@ -264,6 +267,7 @@ export function PrototypePanel({
                         elements={elements}
                         layerNodes={layerNodes}
                         pageLabels={pageLabels}
+                        viewport={overlayViewport}
                         onChange={onSetOverlay}
                     />
                 )}
